@@ -1,7 +1,7 @@
 # Tin Pay — Trợ Lý An Toàn Tiền-Giao-Dịch & Bàn Làm Việc Chống Gian Lận Fintech (`VI | EN`)
 
 > **Dự án dự thi MoMo Tech Contest 2026** (*Imagine the Future Workspace — Human Centered. AI Powered*).  
-> **Trạng thái:** Hoàn tất **Slice 0** (Walking Skeleton PASS) — Sẵn sàng triển khai **Slice 1**. Hạn nộp: **`03/12/2026 23:59:59`**.
+> **Trạng thái:** Đang làm**. Hạn nộp: **`03/12/2026 23:59:59`**.
 
 ---
 
@@ -17,32 +17,29 @@
 
 ---
 
-## 2. Kê Khai Tài Sản Có Sẵn — Pre-Existing Assets Disclosure (Tuân thủ Điều 12 & 28 Thể Lệ)
+## 2. Nền tảng công nghệ & Thành phần mã nguồn mở (Technology Stack & Open-Source Components)
 
-*Theo quy định của Ban Tổ Chức MoMo Tech Contest 2026, mã nguồn nghiệp vụ của `Tin Pay` được tự xây dựng mới 100% trong thời gian cuộc thi; dưới đây là danh mục toàn bộ tài nguyên mẫu quản lý dự án và các thư viện mã nguồn mở chuẩn được sử dụng:*
-
-| Hạng mục / Tài nguyên | Nguồn gốc & Giấy phép | Phạm vi sử dụng trong dự án |
+| Công nghệ / Thành phần | Nguồn gốc & Giấy phép | Vai trò trong sản phẩm |
 | :--- | :--- | :--- |
-| Bộ khung quy chuẩn tài liệu SDLC (`AGENTS.md`, `docs/CURRENT_STATE.md`, `docs/HANDOFF.md`, `docs/DECISIONS.md`) | Tự thiết lập trước cuộc thi (`15/11/2026`) | Quản lý trạng thái phiên làm việc và kỷ luật kiểm thử (không chứa mã nghiệp vụ sản phẩm). |
-| **Next.js**, **React**, **TypeScript**, **Tailwind CSS** | Mã nguồn mở (`MIT` / `Apache-2.0`) | Framework web Full-Stack (App Router + API Routes) và hệ thống giao diện `VI | EN`. |
-| **Zod**, **Drizzle ORM**, **`@neondatabase/serverless`**, **`pg`** | Mã nguồn mở (`MIT` / `Apache-2.0`) | Xác thực schema dữ liệu (Fail-Closed) và truy vấn PostgreSQL không giữ cache trạng thái trên Serverless. |
-| **`zxing-wasm`** | Mã nguồn mở (`MIT`) | Giải mã mã QR/VietQR trên ảnh người dùng tải lên ưu tiên trực tiếp tại trình duyệt (client-side). |
-| **`@xyflow/react` (React Flow)** | Mã nguồn mở (`MIT`) | Hiển thị biểu đồ mạng lưới liên kết thực thể lừa đảo (Fraud Entity Graph) trên Surface 2. |
-| **`@google/genai`** | SDK chính thức (`Apache-2.0`) | Gọi API Google Gemini Flash phân tích đa phương thức kèm `AbortController` timeout & Fallback Tầng 1. |
-| **`lucide-react`** | Mã nguồn mở (`ISC`) | Bộ biểu tượng giao diện cho Surface 1 và Surface 2. |
-| **ESLint & `eslint-config-next`** | Mã nguồn mở (`MIT`) | Công cụ kiểm tra tĩnh chất lượng mã nguồn Next.js/TypeScript. |
-| **Vitest** | Mã nguồn mở (`MIT`) | Bộ kiểm thử tự động đơn vị, tích hợp, test vector VietQR EMVCo và kịch bản chống Prompt Injection. |
+| **Next.js, React, TypeScript, Tailwind CSS** | Mã nguồn mở (MIT / Apache-2.0) | Nền tảng phát triển ứng dụng Full-Stack, quản lý giao diện và các API với Next.js App Router. |
+| **Zod, Drizzle ORM** | Mã nguồn mở (MIT / Apache-2.0) | Kiểm định dữ liệu đầu vào theo schema và quản lý truy vấn cơ sở dữ liệu có cấu trúc. |
+| **Neon Serverless Driver (`@neondatabase/serverless`), `pg`** | Mã nguồn mở (MIT) | Kết nối và tương tác với PostgreSQL trong môi trường Serverless. |
+| **zxing-wasm** | Mã nguồn mở (MIT) | Giải mã QR Code và VietQR trực tiếp trên trình duyệt, ưu tiên xử lý dữ liệu hình ảnh phía Client. |
+| **@xyflow/react (React Flow)** | Mã nguồn mở (MIT) | Trực quan hóa mạng lưới liên kết giữa các thực thể có dấu hiệu lừa đảo (Fraud Entity Graph) trên Surface 2. |
+| **Google GenAI SDK (`@google/genai`)** | SDK chính thức (Apache-2.0) | Tích hợp năng lực phân tích đa phương thức từ Google Gemini vào hệ thống. |
+| **lucide-react** | Mã nguồn mở (ISC) | Cung cấp hệ thống biểu tượng giao diện người dùng. |
+| **ESLint, eslint-config-next** | Mã nguồn mở (MIT) | Kiểm tra tĩnh và duy trì chất lượng mã nguồn. |
+| **Vitest** | Mã nguồn mở (MIT) | Kiểm thử đơn vị, tích hợp và các kịch bản bảo đảm tính chính xác, an toàn của hệ thống.</text>
 
 ---
 
-## 3. Kê Khai Công Cụ AI Hỗ Trợ — AI Tools & Models Used (Tuân thủ Điều 12 & 28 Thể Lệ)
+## 3. AI Tools & Models Used
 
-| Công cụ AI | Mô hình sử dụng | Mục đích hỗ trợ |
-| :--- | :--- | :--- |
-| **Google Antigravity CLI (`agy`)** | `Orchestrator (Neon)` (`Gemini 4 Neon` / `Gemini 4 Hydrogen`), `Claude Sonnet/Opus 5.5` | Lập kế hoạch kiến trúc, triển khai mã nguồn theo Vertical Slice, viết unit test và rà soát bảo mật AppSec. |
-| **AWS Kiro IDE (`Kiro Pro+`)** | Tài khoản tài trợ của BTC (Top 200 đội sớm) | Hỗ trợ phát triển theo đặc tả (Spec-Driven) và dự phòng tinh chỉnh UI/test. |
-| **OpenCode CLI** | `opencode/glm-5.3-flash-free`, `opencode/deepseek-v4.1-flash-free` | Công cụ dự phòng đọc `AGENTS.md` và đối chiếu code khi hết hạn mức phiên. |
-| **Google Gemini API (`@google/genai`)** | Gemini Flash (Vision & Structured Output) | Thành phần AI lõi chạy trực tiếp trong ứng dụng `Tin Pay` để phân tích ngữ cảnh lừa đảo & đề xuất Rule. |
+| Công cụ / Nền tảng | Mục đích sử dụng |
+| :--- | :--- |
+| **AWS Kiro IDE** | Hỗ trợ phát triển phần mềm theo đặc tả (Spec-Driven Development), tinh chỉnh giao diện và xây dựng kiểm thử. |
+| **OpenCode CLI** | Công cụ hỗ trợ phân tích mã nguồn, đối chiếu triển khai và hỗ trợ phát triển trong quá trình xây dựng sản phẩm. |
+| **Google Gemini API (`@google/genai`)** | Thành phần AI tích hợp trực tiếp vào Tin Pay, thực hiện phân tích đa phương thức, đánh giá ngữ cảnh có dấu hiệu lừa đảo và đề xuất quy tắc cảnh báo (Detection Rules). |
 
 ---
 
