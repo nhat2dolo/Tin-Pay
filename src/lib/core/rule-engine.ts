@@ -506,6 +506,23 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
   const heuristicSignals: EvidenceHeuristicSignalJson[] = [];
   const detectedScamPatterns: string[] = [];
 
+  if (
+    parsedQr?.isValid &&
+    parsedQr.amountVnd !== null &&
+    parsedQr.amountVnd > 0 &&
+    input.amountVnd !== undefined &&
+    input.amountVnd > 0 &&
+    Math.round(parsedQr.amountVnd) !== Math.round(input.amountVnd)
+  ) {
+    parsedQr.warnings.push("AMOUNT_MISMATCH_QR_VS_CHECKOUT");
+    heuristicSignals.push({
+      code: "AMOUNT_MISMATCH_QR_VS_CHECKOUT",
+      category: "apk_malware_qr",
+      weight: 35,
+      detail: "VietQR Tag 54 pre-filled amount differs from checkout amount",
+    });
+  }
+
   for (const spec of HEURISTIC_SPECS) {
     if (foldedCombinedText && spec.match(foldedCombinedText)) {
       heuristicSignals.push({

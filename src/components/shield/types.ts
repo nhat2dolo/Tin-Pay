@@ -1,0 +1,46 @@
+import type { AnalysisTierUsed, FallbackReason, MergedEvidenceBundle } from "@/lib/core/gemini-analyzer";
+import type { ExtractedIoc } from "@/lib/core/rule-engine";
+import type { CaseStatus, FallbackMode, VerdictLevel } from "@/lib/db/schema";
+
+export interface AnalyzeApiResponse {
+  caseId: string | null;
+  persisted: boolean;
+  caseStatus: CaseStatus | null;
+  verdict: VerdictLevel;
+  riskScore: number;
+  fallbackMode: FallbackMode;
+  fallbackReason: FallbackReason;
+  tierUsed: AnalysisTierUsed;
+  modelUsed: string | null;
+  latencyMs: number;
+  maskedInputSummary: string;
+  explanation: string;
+  explanationVi: string;
+  explanationEn: string;
+  manipulationTactics: string[];
+  reverseQuestions: [string, string, string];
+  matchedRuleIds: string[];
+  iocs: ExtractedIoc[];
+  evidenceBundle: MergedEvidenceBundle;
+}
+
+export interface EscalateApiResponse {
+  ok?: boolean;
+  error?: string;
+  caseId?: string;
+  status?: CaseStatus;
+  alreadyEscalated?: boolean;
+  verdict?: VerdictLevel;
+  riskScore?: number;
+}
+
+export interface LocalImageState {
+  fileName: string;
+  originalBytes: number;
+  compressedBytes: number;
+  width: number;
+  height: number;
+  qrDecodedFromOriginal: boolean;
+  imageBase64: string;
+  imageMimeType: "image/jpeg";
+}

@@ -1,170 +1,241 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import {
-  Activity,
-  AlertTriangle,
-  ArrowRight,
-  Clock,
-  Cpu,
-  Layers,
-  ShieldAlert,
-  ShieldCheck,
-} from "lucide-react";
+import { Activity, ArrowRight, Info, ShieldCheck } from "lucide-react";
+import type { DemoScenario } from "@/lib/client/demo-scenarios";
 import { useLocale } from "@/lib/i18n/locale-store";
+import { InputWorkbench } from "@/components/shield/input-workbench";
+import { SafeCheckoutSandbox } from "@/components/shield/safe-checkout-sandbox";
+import type {
+  AnalyzeApiResponse,
+  LocalImageState,
+} from "@/components/shield/types";
+import { VerdictPanel } from "@/components/shield/verdict-panel";
+
+function parseUrlsField(raw: string): string[] {
+  return raw
+    .split(/[\n,]+/)
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0)
+    .slice(0, 10);
+}
 
 export function HomeShell() {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
 
-  const verdictCards = [
-    {
-      label: t.home.verdicts.allowLabel,
-      desc: t.home.verdicts.allowDesc,
-      style: "border-emerald-200 bg-emerald-50/70 text-emerald-950",
-      icon: ShieldCheck,
-    },
-    {
-      label: t.home.verdicts.warnLabel,
-      desc: t.home.verdicts.warnDesc,
-      style: "border-amber-200 bg-amber-50/70 text-amber-950",
-      icon: AlertTriangle,
-    },
-    {
-      label: t.home.verdicts.coolingLabel,
-      desc: t.home.verdicts.coolingDesc,
-      style: "border-orange-200 bg-orange-50/70 text-orange-950",
-      icon: Clock,
-    },
-    {
-      label: t.home.verdicts.blockLabel,
-      desc: t.home.verdicts.blockDesc,
-      style: "border-rose-200 bg-rose-50/70 text-rose-950",
-      icon: ShieldAlert,
-    },
-  ];
+  const [rawQrPayload, setRawQrPayload] = useState("");
+  const [chatText, setChatText] = useState("");
+  const [urlsInput, setUrlsInput] = useState("");
+  const [amountInput, setAmountInput] = useState("");
+  const [imageState, setImageState] = useState<LocalImageState | null>(null);
+  const [activeDemoId, setActiveDemoId] = useState<string | null>(null);
+
+  const [isScanning, setIsScanning] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<AnalyzeApiResponse | null>(null);
+  const [scanSequence, setScanSequence] = useState(0);
+  const [checkedQuestions, setCheckedQuestions] = useState<boolean[]>([
+    false,
+    false,
+    false,
+  ]);
+
+  const handleSelectDemo = (scenario: DemoScenario) => {
+    setActiveDemoId(scenario.id);
+    setChatText(scenario.text);
+    setRawQrPayload(scenario.rawQrPayload);
+    setUrlsInput(scenario.urls.join("\n"));
+    setAmountInput(String(scenario.amountVnd));
+    setImageState(null);
+    setFormError(null);
+  };
+
+  const handleReset = () => {
+    setActiveDemoId(null);
+    setRawQrPayload("");
+    setChatText("");
+    setUrlsInput("");
+    setAmountInput("");
+    setImageState(null);
+    setFormError(null);
+    setScanResult(null);
+    setCheckedQuestions([false, false, false]);
+  };
+
+  const handleScan = async () => {
+    const urls = parseUrlsField(urlsInput);
+    const hasContent =
+      rawQrPayload.trim().length > 0 ||
+      chatText.trim().length > 0 ||
+      urls.length > 0 ||
+      imageState !== null;
+
+    if (!hasContent) {
+      setFormError(t.shield.emptyInputError);
+      return;
+    }
+
+    const parsedAmount = Number(amountInput);
+    const amountVnd =
+      amountInput.trim().length > 0 &&
+      Number.isFinite(parsedAmount) &&
+      parsedAmount >= 0
+        ? Math.round(parsedAmount)
+        : undefined;
+
+    setFormError(null);
+    setIsScanning(true);
+
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          rawQrPayload: rawQrPayload.trim() || undefined,
+          text: chatText.trim() || undefined,
+          urls: urls.length > 0 ? urls : undefined,
+          amountVnd,
+          imageBase64: imageState?.imageBase64,
+          imageMimeType: imageState?.imageMimeType,
+          locale,
+        }),
+      });
+
+      if (!response.ok) {
+        setFormError(t.shield.networkError);
+        return;
+      }
+
+      const data = (await response.json()) as AnalyzeApiResponse;
+      setScanResult(data);
+      setScanSequence((seq) => seq + 1);
+      setCheckedQuestions([false, false, false]);
+    } catch {
+      setFormError(t.shield.networkError);
+    } finally {
+      setIsScanning(false);
+    }
+  };
+
+  const toggleQuestion = (index: number) => {
+    setCheckedQuestions((prev) =>
+      prev.map((val, idx) => (idx === index ? !val : val))
+    );
+  };
+
+  const parsedCheckoutAmount = Number(amountInput);
+  const checkoutAmountVnd =
+    amountInput.trim().length > 0 &&
+    Number.isFinite(parsedCheckoutAmount) &&
+    parsedCheckoutAmount >= 0
+      ? Math.round(parsedCheckoutAmount)
+      : null;
+
+  const allQuestionsChecked =
+    checkedQuestions.length === 3 && checkedQuestions.every(Boolean);
 
   return (
-    <div className="space-y-8">
-      <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center rounded-full bg-pink-50 px-3 py-1 text-xs font-semibold text-pink-800 ring-1 ring-pink-200">
-            {t.home.badge}
-          </span>
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
-            {t.status.sliceTag}
-          </span>
+    <div className="space-y-6">
+      {/* Header Hero + Sandbox Notice */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full bg-pink-50 px-3 py-1 text-xs font-semibold text-pink-800 ring-1 ring-pink-200">
+              {t.shield.heroBadge}
+            </span>
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700">
+              {t.status.sliceTag}
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 print:hidden">
+            <Link
+              href="/workspace"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+            >
+              <span>{t.home.actions.openWorkspace}</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+            <a
+              href="/api/health"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.home.actions.checkHealth}</span>
+            </a>
+          </div>
         </div>
 
-        <h1 className="mt-4 max-w-3xl text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          {t.home.title}
+        <h1 className="mt-4 max-w-4xl text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          {t.shield.heroTitle}
         </h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-600 sm:text-base">
-          {t.home.subtitle}
+        <p className="mt-2 max-w-4xl text-sm leading-6 text-slate-600 sm:text-base">
+          {t.shield.heroSubtitle}
         </p>
 
-        <div className="mt-6 rounded-xl border border-sky-200 bg-sky-50/80 p-4 text-sm text-sky-950">
-          <p className="font-semibold">{t.home.skeletonNoticeTitle}</p>
-          <p className="mt-1 leading-6 text-sky-900">
-            {t.home.skeletonNoticeBody}
-          </p>
-        </div>
-
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Link
-            href="/workspace"
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-          >
-            <span>{t.home.actions.openWorkspace}</span>
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-          <a
-            href="/api/health"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <Activity className="h-4 w-4" aria-hidden="true" />
-            <span>{t.home.actions.checkHealth}</span>
-          </a>
+        <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-sky-200 bg-sky-50/80 px-4 py-3 text-xs leading-5 font-medium text-sky-950">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" aria-hidden="true" />
+          <span>{t.shield.sandboxBanner}</span>
         </div>
       </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold text-slate-900">
-          {t.home.blindSpotsHeading}
-        </h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h3 className="text-base font-semibold text-slate-900">
-              {t.home.blindSpots.zeroDayTitle}
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {t.home.blindSpots.zeroDayBody}
-            </p>
-          </article>
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <h3 className="text-base font-semibold text-slate-900">
-              {t.home.blindSpots.offAppTitle}
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {t.home.blindSpots.offAppBody}
-            </p>
-          </article>
+      {/* Main 2-Column Shield Workbench */}
+      <div className="grid items-start gap-6 lg:grid-cols-12">
+        <div className="lg:col-span-6">
+          <InputWorkbench
+            rawQrPayload={rawQrPayload}
+            onRawQrPayloadChange={setRawQrPayload}
+            chatText={chatText}
+            onChatTextChange={setChatText}
+            urlsInput={urlsInput}
+            onUrlsInputChange={setUrlsInput}
+            amountInput={amountInput}
+            onAmountInputChange={setAmountInput}
+            imageState={imageState}
+            onImagePrepared={setImageState}
+            activeDemoId={activeDemoId}
+            onSelectDemo={handleSelectDemo}
+            onScan={handleScan}
+            onReset={handleReset}
+            isScanning={isScanning}
+            formError={formError}
+          />
         </div>
-      </section>
 
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold text-slate-900">
-          {t.home.pipelineHeading}
-        </h2>
-        <div className="grid gap-4 md:grid-cols-2">
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center gap-2 text-slate-900">
-              <Layers className="h-4 w-4 text-pink-700" aria-hidden="true" />
-              <h3 className="text-base font-semibold">{t.home.tier1Title}</h3>
-            </div>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {t.home.tier1Body}
-            </p>
-            <p className="mt-3 text-xs font-medium text-slate-500">
-              {t.status.notImplemented}
-            </p>
-          </article>
-          <article className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-            <div className="flex items-center gap-2 text-slate-900">
-              <Cpu className="h-4 w-4 text-pink-700" aria-hidden="true" />
-              <h3 className="text-base font-semibold">{t.home.tier2Title}</h3>
-            </div>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              {t.home.tier2Body}
-            </p>
-            <p className="mt-3 text-xs font-medium text-slate-500">
-              {t.status.notImplemented}
-            </p>
-          </article>
+        <div className="space-y-6 lg:col-span-6">
+          {scanResult ? (
+            <>
+              <VerdictPanel
+                key={`verdict-${scanSequence}`}
+                result={scanResult}
+                checkedQuestions={checkedQuestions}
+                onToggleQuestion={toggleQuestion}
+              />
+              <SafeCheckoutSandbox
+                key={`checkout-${scanSequence}`}
+                result={scanResult}
+                checkoutAmountVnd={checkoutAmountVnd}
+                allQuestionsChecked={allQuestionsChecked}
+              />
+            </>
+          ) : (
+            <section className="rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center shadow-xs">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-100 text-slate-600">
+                <ShieldCheck className="h-6 w-6" aria-hidden="true" />
+              </div>
+              <h2 className="mt-4 text-base font-bold text-slate-900">
+                {t.shield.verdictEmptyTitle}
+              </h2>
+              <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-slate-600">
+                {t.shield.verdictEmptyBody}
+              </p>
+            </section>
+          )}
         </div>
-      </section>
-
-      <section className="space-y-3">
-        <h2 className="text-lg font-bold text-slate-900">
-          {t.home.verdictsHeading}
-        </h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {verdictCards.map((card) => {
-            const Icon = card.icon;
-            return (
-              <article
-                key={card.label}
-                className={`rounded-2xl border p-4 ${card.style}`}
-              >
-                <div className="flex items-center gap-2 font-semibold">
-                  <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  <span className="text-sm">{card.label}</span>
-                </div>
-                <p className="mt-2 text-xs leading-5 opacity-90">{card.desc}</p>
-              </article>
-            );
-          })}
-        </div>
-      </section>
+      </div>
     </div>
   );
 }
