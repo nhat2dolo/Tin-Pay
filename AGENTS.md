@@ -16,8 +16,10 @@
 - **Mandatory Disclosure:** Every pre-existing template, library, UI kit, or utility reused in this repo MUST be logged immediately under `## Pre-Existing Assets Disclosure (Điều 12 & 28)` in `README.md`.
 - **AI Tooling Log:** Keep `## AI Tools & Models Used (Điều 12 & 28)` in `README.md` accurate at all times.
 - **Zero-Leak:** Never read, print, or commit `.env`, API keys, tokens, or credentials. Only `.env.example` is tracked in Git.
+- **Neon Production DB Guard:** NEVER run `drizzle-kit push`, `drizzle-kit drop`, or `drizzle-kit migrate` against a remote/production `DATABASE_URL` without explicit user approval. Always use `drizzle-kit generate` and inspect SQL first.
 - **Forbidden Tools on Repo:** Do NOT run ad-supported telemetry agents (such as Freebuff) on competition source code.
 
-## 4. Standard Commands (Update once stack is locked on 2026-11-20)
+## 4. Standard Commands (Locked for Windows Node v24.15.0 + Next.js Stack)
 - **Status & Diff:** `git status --short` / `git diff`
+- **Dev & Verification (Windows PowerShell requires `.cmd`):** `npm.cmd run lint`, `npm.cmd test`, `npm.cmd run build`, `npx.cmd tsc --noEmit`
 - **Secret Scan:** `gitleaks detect --source . -v`

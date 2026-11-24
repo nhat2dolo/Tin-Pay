@@ -19,6 +19,10 @@ __pycache__/
 venv/
 .pytest_cache/
 coverage/
+*.zip
+.opencode/
+*.tsbuildinfo
+next-env.d.ts
 
 # OS & Editor
 .DS_Store
