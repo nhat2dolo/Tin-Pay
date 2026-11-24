@@ -5,6 +5,7 @@ const serverEnvSchema = z.object({
   DATABASE_DRIVER: z.enum(["auto", "neon-http", "pg"]).default("auto"),
   GEMINI_API_KEY: z.string().min(1).optional(),
   HEALTHCHECK_TOKEN: z.string().min(1).optional(),
+  IOC_HMAC_SECRET: z.string().min(1).optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -32,6 +33,7 @@ export function getServerEnv(
     DATABASE_DRIVER: normalizeOptionalEnvValue(source.DATABASE_DRIVER),
     GEMINI_API_KEY: normalizeOptionalEnvValue(source.GEMINI_API_KEY),
     HEALTHCHECK_TOKEN: normalizeOptionalEnvValue(source.HEALTHCHECK_TOKEN),
+    IOC_HMAC_SECRET: normalizeOptionalEnvValue(source.IOC_HMAC_SECRET),
     NODE_ENV: normalizeOptionalEnvValue(source.NODE_ENV),
   });
 }
