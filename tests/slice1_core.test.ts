@@ -820,4 +820,38 @@ describe("Slice 2.5 — Quishing URL-QR, Tag 62.08 URL & QR Prompt Injection", (
     expect(rawTextQrInj.evidenceBundle.promptInjectionDetected).toBe(true);
     expect(rawTextQrInj.verdict).toBe("BLOCK");
   });
+
+  it("never skips INVALID_CRC when a 000201 payload is tampered and still scans any embedded URLs", () => {
+    const spoofedWithOfficialUrl =
+      "00020101021238280010A000000727https://vietcombank.com.vn6304DEAD";
+    const officialTampered = evaluateTier1Scan({
+      rawQrPayload: spoofedWithOfficialUrl,
+    });
+    expect(officialTampered.evidenceBundle.vietqr).not.toBeNull();
+    expect(officialTampered.evidenceBundle.vietqr?.crcValid).toBe(false);
+    expect(officialTampered.riskScore).toBeGreaterThanOrEqual(45);
+    expect(officialTampered.verdict).not.toBe("ALLOW");
+    expect(
+      officialTampered.evidenceBundle.heuristicSignals.some(
+        (s) => s.code === "NON_VIETQR_URL_PAYLOAD"
+      )
+    ).toBe(false);
+
+    const spoofedWithApk =
+      "0002010102123828https://vneid-capnhat.top/app.apk6304DEAD";
+    const apkTampered = evaluateTier1Scan({
+      rawQrPayload: spoofedWithApk,
+    });
+    expect(apkTampered.evidenceBundle.vietqr).not.toBeNull();
+    expect(apkTampered.evidenceBundle.vietqr?.crcValid).toBe(false);
+    expect(apkTampered.verdict).toBe("BLOCK");
+    expect(apkTampered.evidenceBundle.urls[0]?.normalizedHost).toBe(
+      "vneid-capnhat.top"
+    );
+    expect(
+      apkTampered.iocs.some(
+        (i) => i.entityType === "domain" && i.entityDisplay === "vneid-capnhat.top"
+      )
+    ).toBe(true);
+  });
 });

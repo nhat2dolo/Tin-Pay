@@ -1,0 +1,992 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { POST as analyzePost } from "@/app/api/analyze/route";
+import { POST as escalatePost } from "@/app/api/cases/[id]/escalate/route";
+import { POST as resolveCasePost } from "@/app/api/workspace/cases/[id]/resolve/route";
+import { GET as overviewGet } from "@/app/api/workspace/overview/route";
+import { POST as approveRulePost } from "@/app/api/workspace/rules/approve/route";
+import { POST as backtestRulePost } from "@/app/api/workspace/rules/backtest/route";
+import { POST as archiveRulePost } from "@/app/api/workspace/rules/[id]/archive/route";
+import { POST as seedPost } from "@/app/api/workspace/seed/route";
+import {
+  DELETE as sessionDelete,
+  GET as sessionGet,
+  POST as sessionPost,
+} from "@/app/api/workspace/session/route";
+import { DEMO_SCENARIOS } from "@/lib/client/demo-scenarios";
+import type { HistoricalTransactionInput } from "@/lib/core/backtest";
+import {
+  buildFraudEntityGraph,
+  type WorkspaceCaseWithIocs,
+  type WorkspaceIocItem,
+} from "@/lib/core/entity-graph";
+import {
+  buildOpsSessionSetCookieHeader,
+  createOpsSessionToken,
+  getOpsSessionFromRequest,
+  OPS_SESSION_COOKIE_NAME,
+  verifyOpsSessionToken,
+} from "@/lib/core/ops-session";
+import { computeIocKey } from "@/lib/core/prompt-guard";
+import { resetRateLimitStore } from "@/lib/core/rate-limit";
+import { evaluateTier1Scan, type ActiveFraudRule } from "@/lib/core/rule-engine";
+import { extractBankBinFromDisplay } from "@/components/workspace/types";
+import {
+  extractDeterministicRuleCandidates,
+  proposeAndBacktestRules,
+  PROPOSER_GEMINI_TIMEOUT_MS,
+  validateRulePatternValue,
+} from "@/lib/core/rule-proposer";
+import type { FraudRuleRow } from "@/lib/db/schema";
+import { buildSeedDataset } from "@/lib/db/seed-data";
+
+const { mockGenerateContent, inMemoryStore } = vi.hoisted(() => ({
+  mockGenerateContent: vi.fn(),
+  inMemoryStore: {
+    cases: new Map<string, WorkspaceCaseWithIocs>(),
+    rules: new Map<string, FraudRuleRow>(),
+    historicalTxs: [] as HistoricalTransactionInput[],
+    caseCounter: 0,
+    ruleCounter: 0,
+  },
+}));
+
+vi.mock("@google/genai", () => ({
+  GoogleGenAI: class MockGoogleGenAI {
+    models = {
+      generateContent: mockGenerateContent,
+    };
+  },
+  ThinkingLevel: {
+    THINKING_LEVEL_UNSPECIFIED: "THINKING_LEVEL_UNSPECIFIED",
+    MINIMAL: "MINIMAL",
+    LOW: "LOW",
+    MEDIUM: "MEDIUM",
+    HIGH: "HIGH",
+  },
+}));
+
+vi.mock("@/lib/db/queries", () => {
+  return {
+    getActiveFraudRules: vi.fn(async (): Promise<ActiveFraudRule[]> => {
+      return Array.from(inMemoryStore.rules.values())
+        .filter((r) => r.status === "active")
+        .map((r) => ({
+          id: r.id,
+          name: r.name,
+          status: r.status,
+          patternType: r.patternType,
+          patternValue: r.patternValue,
+          action: r.action,
+        }));
+    }),
+    persistScanCaseWithIocs: vi.fn(async (params) => {
+      inMemoryStore.caseCounter += 1;
+      const suffix = String(inMemoryStore.caseCounter).padStart(12, "0");
+      const caseId = `aaaaaaaa-aaaa-4aaa-8aaa-${suffix}`;
+      const createdAt = new Date();
+      const status = params.status ?? "open";
+      inMemoryStore.cases.set(caseId, {
+        id: caseId,
+        maskedInputSummary: params.maskedInputSummary,
+        riskScore: params.riskScore,
+        verdict: params.verdict,
+        fallbackMode: params.fallbackMode,
+        evidenceBundle: params.evidenceBundle,
+        status,
+        createdAt,
+        iocs: params.iocs.map((ioc: WorkspaceIocItem) => ({ ...ioc })),
+      });
+      return { caseId, status, createdAt };
+    }),
+    escalateScanCase: vi.fn(async (caseId: string) => {
+      const existing = inMemoryStore.cases.get(caseId);
+      if (!existing) return { outcome: "not_found" as const };
+      if (existing.status === "resolved") {
+        return {
+          outcome: "already_resolved" as const,
+          caseId,
+          status: "resolved" as const,
+        };
+      }
+      const alreadyEscalated = existing.status === "escalated";
+      existing.status = "escalated";
+      return {
+        outcome: "escalated" as const,
+        caseId,
+        status: "escalated" as const,
+        alreadyEscalated,
+        verdict: existing.verdict,
+        riskScore: existing.riskScore,
+        createdAt:
+          existing.createdAt instanceof Date
+            ? existing.createdAt
+            : new Date(existing.createdAt),
+      };
+    }),
+    seedDatabaseIdempotent: vi.fn(async () => {
+      const seed = buildSeedDataset();
+      inMemoryStore.historicalTxs = seed.transactions.map((tx) => ({ ...tx }));
+      for (const rule of seed.rules) {
+        if (!inMemoryStore.rules.has(rule.id)) {
+          inMemoryStore.rules.set(rule.id, {
+            id: rule.id,
+            name: rule.name,
+            status: rule.status,
+            patternType: rule.patternType,
+            patternValue: rule.patternValue,
+            action: rule.action,
+            sourceCaseId: null,
+            backtestSummary: null,
+            approvedBy: null,
+            approvedAt: null,
+            createdAt: new Date(),
+          });
+        }
+      }
+      return {
+        transactionsSeeded: seed.transactions.length,
+        rulesSeeded: seed.rules.length,
+      };
+    }),
+    getWorkspaceSnapshot: vi.fn(async () => {
+      const cases = Array.from(inMemoryStore.cases.values());
+      const rules = Array.from(inMemoryStore.rules.values());
+      return {
+        cases,
+        rules,
+        stats: {
+          totalCases: cases.length,
+          escalatedCount: cases.filter((c) => c.status === "escalated").length,
+          openCount: cases.filter((c) => c.status === "open").length,
+          resolvedCount: cases.filter((c) => c.status === "resolved").length,
+          activeRulesCount: rules.filter((r) => r.status === "active").length,
+          draftRulesCount: rules.filter((r) => r.status === "draft").length,
+          archivedRulesCount: rules.filter((r) => r.status === "archived").length,
+          historicalTxCount: inMemoryStore.historicalTxs.length,
+        },
+      };
+    }),
+    getScanCaseWithIocsById: vi.fn(async (caseId: string) => {
+      return inMemoryStore.cases.get(caseId) ?? null;
+    }),
+    getHistoricalTransactionsForBacktest: vi.fn(async () => {
+      return [...inMemoryStore.historicalTxs];
+    }),
+    approveFraudRule: vi.fn(async (params) => {
+      const now = new Date();
+      if (params.ruleId) {
+        const existing = inMemoryStore.rules.get(params.ruleId);
+        if (!existing) return { outcome: "not_found" as const };
+        const updated: FraudRuleRow = {
+          ...existing,
+          name: params.name,
+          status: "active",
+          patternType: params.patternType,
+          patternValue: params.patternValue,
+          action: params.action,
+          backtestSummary: params.backtestSummary,
+          approvedBy: params.approvedBy,
+          approvedAt: now,
+          sourceCaseId:
+            params.sourceCaseId !== undefined
+              ? params.sourceCaseId
+              : existing.sourceCaseId,
+        };
+        inMemoryStore.rules.set(existing.id, updated);
+        return { outcome: "approved" as const, rule: updated, updatedExisting: true };
+      }
+
+      const dup = Array.from(inMemoryStore.rules.values()).find(
+        (r) =>
+          r.patternType === params.patternType &&
+          r.patternValue === params.patternValue
+      );
+      if (dup) {
+        const updated: FraudRuleRow = {
+          ...dup,
+          name: params.name,
+          status: "active",
+          action: params.action,
+          backtestSummary: params.backtestSummary,
+          approvedBy: params.approvedBy,
+          approvedAt: now,
+          sourceCaseId:
+            params.sourceCaseId !== undefined ? params.sourceCaseId : dup.sourceCaseId,
+        };
+        inMemoryStore.rules.set(dup.id, updated);
+        return { outcome: "approved" as const, rule: updated, updatedExisting: true };
+      }
+
+      inMemoryStore.ruleCounter += 1;
+      const suffix = String(inMemoryStore.ruleCounter).padStart(12, "0");
+      const newRule: FraudRuleRow = {
+        id: `bbbbbbbb-bbbb-4bbb-8bbb-${suffix}`,
+        name: params.name,
+        status: "active",
+        patternType: params.patternType,
+        patternValue: params.patternValue,
+        action: params.action,
+        sourceCaseId: params.sourceCaseId ?? null,
+        backtestSummary: params.backtestSummary,
+        approvedBy: params.approvedBy,
+        approvedAt: now,
+        createdAt: now,
+      };
+      inMemoryStore.rules.set(newRule.id, newRule);
+      return { outcome: "approved" as const, rule: newRule, updatedExisting: false };
+    }),
+    archiveFraudRule: vi.fn(async (ruleId: string) => {
+      const existing = inMemoryStore.rules.get(ruleId);
+      if (!existing) return { outcome: "not_found" as const };
+      const alreadyArchived = existing.status === "archived";
+      existing.status = "archived";
+      return {
+        outcome: "archived" as const,
+        ruleId,
+        status: "archived" as const,
+        alreadyArchived,
+      };
+    }),
+    resolveScanCase: vi.fn(async (caseId: string) => {
+      const existing = inMemoryStore.cases.get(caseId);
+      if (!existing) return { outcome: "not_found" as const };
+      const alreadyResolved = existing.status === "resolved";
+      existing.status = "resolved";
+      return {
+        outcome: "resolved" as const,
+        caseId,
+        status: "resolved" as const,
+        alreadyResolved,
+      };
+    }),
+  };
+});
+
+const ORIGINAL_IOC_HMAC_SECRET = process.env.IOC_HMAC_SECRET;
+const ORIGINAL_NODE_ENV = process.env.NODE_ENV;
+const ORIGINAL_GEMINI_KEY = process.env.GEMINI_API_KEY;
+
+function restoreEnv(key: string, value: string | undefined): void {
+  const envMap = process.env as Record<string, string | undefined>;
+  if (value === undefined) {
+    delete envMap[key];
+  } else {
+    envMap[key] = value;
+  }
+}
+
+function extractCookieValue(setCookieHeader: string | null): string {
+  if (!setCookieHeader) throw new Error("Missing Set-Cookie header");
+  const firstSegment = setCookieHeader.split(";")[0] ?? "";
+  return firstSegment;
+}
+
+beforeEach(() => {
+  resetRateLimitStore();
+  mockGenerateContent.mockReset();
+  inMemoryStore.cases.clear();
+  inMemoryStore.rules.clear();
+  inMemoryStore.caseCounter = 0;
+  inMemoryStore.ruleCounter = 0;
+
+  const seed = buildSeedDataset();
+  inMemoryStore.historicalTxs = seed.transactions.map((tx) => ({ ...tx }));
+  for (const rule of seed.rules) {
+    inMemoryStore.rules.set(rule.id, {
+      id: rule.id,
+      name: rule.name,
+      status: rule.status,
+      patternType: rule.patternType,
+      patternValue: rule.patternValue,
+      action: rule.action,
+      sourceCaseId: null,
+      backtestSummary: null,
+      approvedBy: null,
+      approvedAt: null,
+      createdAt: new Date(),
+    });
+  }
+
+  delete (process.env as Record<string, string | undefined>).GEMINI_API_KEY;
+});
+
+afterEach(() => {
+  restoreEnv("IOC_HMAC_SECRET", ORIGINAL_IOC_HMAC_SECRET);
+  restoreEnv("NODE_ENV", ORIGINAL_NODE_ENV);
+  restoreEnv("GEMINI_API_KEY", ORIGINAL_GEMINI_KEY);
+  vi.restoreAllMocks();
+});
+
+describe("Slice 3 — HMAC Ops Session Cookie & Fail-Closed Auth", () => {
+  it("signs, verifies, and rejects tampered/expired tokens and fails closed in production without secret", () => {
+    const nowSec = 1_800_000_000;
+    const { token, session } = createOpsSessionToken("Analyst Minh Nhat", {
+      nowSec,
+    });
+    expect(session.role).toBe("fraud_analyst");
+    expect(session.sub).toBe("Analyst Minh Nhat");
+
+    const verified = verifyOpsSessionToken(token, { nowSec: nowSec + 60 });
+    expect(verified?.sub).toBe("Analyst Minh Nhat");
+
+    // Tampered signature rejected
+    const [payloadB64, sigHex] = token.split(".");
+    const tamperedSig = `${payloadB64}.${sigHex!.slice(0, -2)}ff`;
+    expect(verifyOpsSessionToken(tamperedSig, { nowSec })).toBeNull();
+
+    // Expired token rejected
+    expect(
+      verifyOpsSessionToken(token, { nowSec: nowSec + 8 * 60 * 60 + 1 })
+    ).toBeNull();
+
+    // Fail-closed when NODE_ENV === "production" and IOC_HMAC_SECRET missing
+    delete (process.env as Record<string, string | undefined>).IOC_HMAC_SECRET;
+    expect(() =>
+      createOpsSessionToken("Analyst Prod", { nodeEnv: "production" })
+    ).toThrow(/IOC_HMAC_SECRET/i);
+    expect(
+      verifyOpsSessionToken(token, { nodeEnv: "production", nowSec })
+    ).toBeNull();
+
+    // Cookie flags check
+    const devCookie = buildOpsSessionSetCookieHeader(token, {
+      nodeEnv: "development",
+    });
+    expect(devCookie).toContain(`${OPS_SESSION_COOKIE_NAME}=`);
+    expect(devCookie).toContain("HttpOnly");
+    expect(devCookie).toContain("SameSite=Lax");
+    expect(devCookie).toContain("Path=/");
+    expect(devCookie).not.toContain("Secure");
+
+    const prodCookie = buildOpsSessionSetCookieHeader(token, {
+      nodeEnv: "production",
+    });
+    expect(prodCookie).toContain("Secure");
+
+    const req = new Request("http://localhost/api/workspace/overview", {
+      headers: {
+        cookie: `other=1; ${OPS_SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+      },
+    });
+    expect(getOpsSessionFromRequest(req, { nowSec })?.sub).toBe(
+      "Analyst Minh Nhat"
+    );
+  });
+
+  it("blocks unauthenticated calls to all protected /api/workspace/* routes (401) and rate limits session sign-in (429)", async () => {
+    const validUuid = "11111111-1111-4111-8111-111111111111";
+
+    expect(
+      (
+        await overviewGet(
+          new Request("http://localhost/api/workspace/overview")
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await seedPost(
+          new Request("http://localhost/api/workspace/seed", { method: "POST" })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await backtestRulePost(
+          new Request("http://localhost/api/workspace/rules/backtest", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ caseId: validUuid }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await approveRulePost(
+          new Request("http://localhost/api/workspace/rules/approve", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({
+              name: "Test rule",
+              patternType: "domain",
+              patternValue: "evil.top",
+              action: "BLOCK",
+            }),
+          })
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await archiveRulePost(
+          new Request(`http://localhost/api/workspace/rules/${validUuid}/archive`, {
+            method: "POST",
+          }),
+          { params: Promise.resolve({ id: validUuid }) }
+        )
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await resolveCasePost(
+          new Request(`http://localhost/api/workspace/cases/${validUuid}/resolve`, {
+            method: "POST",
+          }),
+          { params: Promise.resolve({ id: validUuid }) }
+        )
+      ).status
+    ).toBe(401);
+
+    // Tampered cookie returns 401
+    expect(
+      (
+        await overviewGet(
+          new Request("http://localhost/api/workspace/overview", {
+            headers: { cookie: `${OPS_SESSION_COOKIE_NAME}=forged.0000` },
+          })
+        )
+      ).status
+    ).toBe(401);
+
+    // Rate limit test on POST /api/workspace/session (15/min, 16th -> 429)
+    for (let i = 0; i < 15; i += 1) {
+      const ok = await sessionPost(
+        new Request("http://localhost/api/workspace/session", {
+          method: "POST",
+          headers: { "x-real-ip": "198.51.100.77" },
+        })
+      );
+      expect(ok.status).toBe(200);
+    }
+    const throttled = await sessionPost(
+      new Request("http://localhost/api/workspace/session", {
+        method: "POST",
+        headers: { "x-real-ip": "198.51.100.77" },
+      })
+    );
+    expect(throttled.status).toBe(429);
+
+    // DELETE clears cookie
+    const delRes = await sessionDelete();
+    expect(delRes.headers.get("set-cookie")).toContain("Max-Age=0");
+  });
+});
+
+describe("Slice 3 — Fraud Entity Graph & Deterministic/AI Rule Proposer", () => {
+  it("builds Fraud Entity Graph highlighting Hub IOCs (degree >= 2) with zero PII leaks", () => {
+    const sharedAccountKey = computeIocKey("bank_account", "970422:880011223344");
+    const sharedDomain = "vneid-capnhat.top";
+    const dummyTier1 = evaluateTier1Scan({ text: "test" });
+
+    const cases: WorkspaceCaseWithIocs[] = [
+      {
+        id: "11111111-1111-4111-8111-000000000001",
+        maskedInputSummary: "Can bo cong an 0912345678 dinh danh VNeID",
+        riskScore: 92,
+        verdict: "BLOCK",
+        fallbackMode: "deterministic_tier1",
+        evidenceBundle: dummyTier1.evidenceBundle,
+        status: "escalated",
+        createdAt: new Date("2026-11-26T10:00:00Z"),
+        iocs: [
+          {
+            entityType: "bank_account",
+            entityKey: sharedAccountKey,
+            entityDisplay: "MB · ****3344",
+          },
+          {
+            entityType: "domain",
+            entityKey: computeIocKey("domain", sharedDomain),
+            entityDisplay: sharedDomain,
+          },
+        ],
+      },
+      {
+        id: "11111111-1111-4111-8111-000000000002",
+        maskedInputSummary: "Thong bao phong toa tai khoan",
+        riskScore: 85,
+        verdict: "BLOCK",
+        fallbackMode: "none",
+        evidenceBundle: dummyTier1.evidenceBundle,
+        status: "open",
+        createdAt: new Date("2026-11-26T10:05:00Z"),
+        iocs: [
+          {
+            entityType: "bank_account",
+            entityKey: sharedAccountKey,
+            entityDisplay: "MB · ****3344",
+          },
+        ],
+      },
+    ];
+
+    const graph = buildFraudEntityGraph(cases);
+    expect(graph.totalCaseNodes).toBe(2);
+    expect(graph.totalIocNodes).toBe(2);
+    expect(graph.hubCount).toBe(1);
+    expect(graph.edges).toHaveLength(3);
+
+    const hubNode = graph.nodes.find(
+      (n) => n.data.kind === "ioc" && n.data.isHub
+    );
+    expect(hubNode).toBeDefined();
+    if (hubNode?.data.kind === "ioc") {
+      expect(hubNode.data.degree).toBe(2);
+      expect(hubNode.data.linkedCaseIds).toHaveLength(2);
+    }
+
+    const serialized = JSON.stringify(graph);
+    expect(serialized).not.toContain("0912345678");
+    expect(serialized).not.toContain("880011223344");
+  });
+
+  it("extracts exact entityKey for HMAC types and entityDisplay for domain/scam_pattern, hitting 0% FPR on Demo #2", async () => {
+    const demo2 = DEMO_SCENARIOS.find((d) => d.id === "scam-shipper-zeroday")!;
+    const tier1 = evaluateTier1Scan({
+      rawQrPayload: demo2.rawQrPayload,
+      text: demo2.text,
+      amountVnd: demo2.amountVnd,
+    });
+
+    const scanCase: WorkspaceCaseWithIocs = {
+      id: "33333333-3333-4333-8333-333333333333",
+      maskedInputSummary: tier1.maskedInputSummary,
+      riskScore: tier1.riskScore,
+      verdict: tier1.verdict,
+      fallbackMode: tier1.fallbackMode,
+      evidenceBundle: tier1.evidenceBundle,
+      status: "escalated",
+      createdAt: new Date(),
+      iocs: [
+        ...tier1.iocs,
+        {
+          entityType: "domain",
+          entityKey: computeIocKey("domain", "shipper-huythe.top"),
+          entityDisplay: "shipper-huythe.top",
+        },
+        {
+          entityType: "phone",
+          entityKey: computeIocKey("phone", "0988777666"),
+          entityDisplay: "098****666",
+        },
+      ],
+    };
+
+    const candidates = extractDeterministicRuleCandidates(scanCase);
+    expect(candidates.length).toBe(3);
+
+    const expectedAcctHmac = computeIocKey(
+      "bank_account",
+      "970422:889900776655"
+    );
+    const bankCand = candidates.find(
+      (c) => c.patternType === "bank_account_hmac"
+    );
+    expect(bankCand?.patternValue).toBe(expectedAcctHmac);
+
+    const domainCand = candidates.find((c) => c.patternType === "domain");
+    expect(domainCand?.patternValue).toBe("shipper-huythe.top");
+
+    const purposeCand = candidates.find(
+      (c) => c.patternType === "qr_purpose_keyword"
+    );
+    expect(purposeCand?.patternValue).toBe("huy the hoi vien");
+
+    const seed = buildSeedDataset();
+    const proposal = await proposeAndBacktestRules({
+      scanCase,
+      historicalTransactions: seed.transactions,
+      existingActiveRules: seed.rules.filter((r) => r.status === "active"),
+    });
+
+    expect(proposal.advisoryTier).toBe("deterministic");
+    const evaluatedPurpose = proposal.candidates.find(
+      (c) => c.patternType === "qr_purpose_keyword"
+    );
+    expect(evaluatedPurpose?.backtest.newlyCaughtScams).toBe(3);
+    expect(evaluatedPurpose?.backtest.falsePositives).toBe(0);
+    expect(evaluatedPurpose?.backtest.falsePositiveRate).toBe(0);
+
+    // Optional Gemini timeout/error falls back cleanly to deterministic
+    process.env.GEMINI_API_KEY = "fake-key-for-fallback";
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    mockGenerateContent.mockRejectedValueOnce(new Error("503 Unavailable"));
+    const withAiFailure = await proposeAndBacktestRules({
+      scanCase,
+      historicalTransactions: seed.transactions,
+      existingActiveRules: [],
+    });
+    expect(withAiFailure.advisoryTier).toBe("deterministic");
+  });
+
+  it("enforces <4 char keyword guard, HMAC hex check, and >10% FPR confirmation guard on POST /api/workspace/rules/approve", async () => {
+    const sessRes = await sessionPost(
+      new Request("http://localhost/api/workspace/session", {
+        method: "POST",
+        headers: { "x-real-ip": "198.51.100.80" },
+      })
+    );
+    const cookie = extractCookieValue(sessRes.headers.get("set-cookie"));
+
+    expect(validateRulePatternValue("qr_purpose_keyword", "abc").ok).toBe(false);
+    expect(validateRulePatternValue("domain_keyword", "xyz").ok).toBe(false);
+
+    // Short <4 char keyword rejected with 400 PATTERN_VALUE_TOO_SHORT
+    const shortRes = await approveRulePost(
+      new Request("http://localhost/api/workspace/rules/approve", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          "x-real-ip": "198.51.100.80",
+        },
+        body: JSON.stringify({
+          name: "Too short keyword",
+          patternType: "qr_purpose_keyword",
+          patternValue: "phi",
+          action: "BLOCK",
+        }),
+      })
+    );
+    expect(shortRes.status).toBe(400);
+    expect(await shortRes.json()).toMatchObject({
+      error: "PATTERN_VALUE_TOO_SHORT",
+    });
+
+    // Fake non-64-char HMAC rejected
+    const badHmacRes = await approveRulePost(
+      new Request("http://localhost/api/workspace/rules/approve", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          "x-real-ip": "198.51.100.80",
+        },
+        body: JSON.stringify({
+          name: "Fake HMAC",
+          patternType: "bank_account_hmac",
+          patternValue: "not-a-sha256-hex",
+          action: "BLOCK",
+        }),
+      })
+    );
+    expect(badHmacRes.status).toBe(400);
+    expect(await badHmacRes.json()).toMatchObject({
+      error: "INVALID_HMAC_PATTERN_VALUE",
+    });
+
+    // Broad VCB BIN 970436 blocks 3/20 clean txs (15% > 10%) -> blocked unless confirmed
+    const highFprRes = await approveRulePost(
+      new Request("http://localhost/api/workspace/rules/approve", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          "x-real-ip": "198.51.100.80",
+        },
+        body: JSON.stringify({
+          name: "Broad VCB BIN 970436",
+          patternType: "bank_bin",
+          patternValue: "970436",
+          action: "BLOCK",
+        }),
+      })
+    );
+    expect(highFprRes.status).toBe(400);
+    const highFprBody = (await highFprRes.json()) as {
+      error: string;
+      falsePositiveRate: number;
+      falsePositives: number;
+    };
+    expect(highFprBody.error).toBe("HIGH_FALSE_POSITIVE_GUARD");
+    expect(highFprBody.falsePositiveRate).toBeGreaterThan(0.1);
+    expect(highFprBody.falsePositives).toBe(3);
+
+    // Confirmed override succeeds
+    const confirmedRes = await approveRulePost(
+      new Request("http://localhost/api/workspace/rules/approve", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          "x-real-ip": "198.51.100.80",
+        },
+        body: JSON.stringify({
+          name: "Broad VCB BIN 970436",
+          patternType: "bank_bin",
+          patternValue: "970436",
+          action: "WARN",
+          confirmHighFalsePositive: true,
+        }),
+      })
+    );
+    expect(confirmedRes.status).toBe(200);
+  });
+});
+
+describe("Slice 3 — E2E Closed Loop (Surface 1 COOLING_OFF -> Escalate -> Surface 2 Backtest/Approve -> Surface 1 BLOCK)", () => {
+  it("blocks Zero-Day Mule Demo #2 immediately after Fraud Ops approves rule and cleans up on archive/resolve", async () => {
+    const demo2 = DEMO_SCENARIOS.find((d) => d.id === "scam-shipper-zeroday")!;
+
+    // 1. Initial Surface 1 scan on Demo #2 -> COOLING_OFF (not in active rules)
+    const scan1Res = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "198.51.100.90",
+        },
+        body: JSON.stringify({
+          rawQrPayload: demo2.rawQrPayload,
+          text: demo2.text,
+          amountVnd: demo2.amountVnd,
+          locale: "vi",
+        }),
+      })
+    );
+    expect(scan1Res.status).toBe(200);
+    const scan1 = (await scan1Res.json()) as {
+      caseId: string;
+      verdict: string;
+      matchedRuleIds: string[];
+    };
+    expect(scan1.verdict).toBe("COOLING_OFF");
+    expect(scan1.matchedRuleIds).toHaveLength(0);
+
+    // 2. Victim/Tester escalates case to Surface 2
+    const escalateRes = await escalatePost(
+      new Request(`http://localhost/api/cases/${scan1.caseId}/escalate`, {
+        method: "POST",
+        headers: { "x-real-ip": "198.51.100.90" },
+      }),
+      { params: Promise.resolve({ id: scan1.caseId }) }
+    );
+    expect(escalateRes.status).toBe(200);
+
+    // 3. Analyst signs in 1-Click on Surface 2
+    const signInRes = await sessionPost(
+      new Request("http://localhost/api/workspace/session", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "198.51.100.91",
+        },
+        body: JSON.stringify({ analystName: "Fraud Ops Lead" }),
+      })
+    );
+    expect(signInRes.status).toBe(200);
+    const cookie = extractCookieValue(signInRes.headers.get("set-cookie"));
+
+    const sessionCheck = await (
+      await sessionGet(
+        new Request("http://localhost/api/workspace/session", {
+          headers: { cookie },
+        })
+      )
+    ).json();
+    expect(sessionCheck.authenticated).toBe(true);
+
+    // 4. Overview shows escalated case and Entity Graph
+    const overviewRes = await overviewGet(
+      new Request("http://localhost/api/workspace/overview", {
+        headers: { cookie, "x-real-ip": "198.51.100.91" },
+      })
+    );
+    expect(overviewRes.status).toBe(200);
+    const overview = (await overviewRes.json()) as {
+      cases: Array<{ id: string; status: string }>;
+      stats: { escalatedCount: number };
+      graph: { nodes: unknown[] };
+    };
+    expect(overview.stats.escalatedCount).toBe(1);
+    expect(overview.cases.some((c) => c.id === scan1.caseId && c.status === "escalated")).toBe(true);
+    expect(overview.graph.nodes.length).toBeGreaterThan(0);
+
+    // 5. Backtest proposal on escalated Zero-Day case
+    const backtestRes = await backtestRulePost(
+      new Request("http://localhost/api/workspace/rules/backtest", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          "x-real-ip": "198.51.100.91",
+        },
+        body: JSON.stringify({ caseId: scan1.caseId, locale: "vi" }),
+      })
+    );
+    expect(backtestRes.status).toBe(200);
+    const backtestBody = (await backtestRes.json()) as {
+      candidates: Array<{
+        name: string;
+        patternType: string;
+        patternValue: string;
+        action: string;
+        backtest: { falsePositiveRate: number; newlyCaughtScams: number };
+      }>;
+    };
+    const muleCandidate = backtestBody.candidates.find(
+      (c) => c.patternType === "bank_account_hmac"
+    );
+    expect(muleCandidate).toBeDefined();
+    expect(muleCandidate!.patternValue).toBe(
+      computeIocKey("bank_account", "970422:889900776655")
+    );
+    expect(muleCandidate!.backtest.falsePositiveRate).toBe(0);
+
+    // 6. Approve mule bank_account_hmac rule LIVE
+    const approveRes = await approveRulePost(
+      new Request("http://localhost/api/workspace/rules/approve", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          "x-real-ip": "198.51.100.91",
+        },
+        body: JSON.stringify({
+          name: muleCandidate!.name,
+          patternType: muleCandidate!.patternType,
+          patternValue: muleCandidate!.patternValue,
+          action: muleCandidate!.action,
+          sourceCaseId: scan1.caseId,
+        }),
+      })
+    );
+    expect(approveRes.status).toBe(200);
+    const approvedBody = (await approveRes.json()) as {
+      ok: boolean;
+      rule: { id: string; status: string };
+    };
+    expect(approvedBody.rule.status).toBe("active");
+
+    // 7. Re-scan Demo #2 on Surface 1 -> INSTANT BLOCK (< 50ms Tier 1 Short-Circuit, 0 Gemini calls!)
+    process.env.GEMINI_API_KEY = "should-not-be-called";
+    mockGenerateContent.mockClear();
+
+    const scan2Res = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "198.51.100.90",
+        },
+        body: JSON.stringify({
+          rawQrPayload: demo2.rawQrPayload,
+          text: demo2.text,
+          amountVnd: demo2.amountVnd,
+          locale: "vi",
+        }),
+      })
+    );
+    expect(scan2Res.status).toBe(200);
+    const scan2 = (await scan2Res.json()) as {
+      verdict: string;
+      riskScore: number;
+      tierUsed: string;
+      fallbackReason: string;
+      matchedRuleIds: string[];
+    };
+    expect(scan2.verdict).toBe("BLOCK");
+    expect(scan2.riskScore).toBeGreaterThanOrEqual(90);
+    expect(scan2.tierUsed).toBe("tier1_short_circuit");
+    expect(scan2.fallbackReason).toBe("active_rule_short_circuit");
+    expect(scan2.matchedRuleIds).toContain(approvedBody.rule.id);
+    expect(mockGenerateContent).toHaveBeenCalledTimes(0);
+
+    // 8. Archive rule & Resolve case cleanly for demo reset
+    const archiveRes = await archiveRulePost(
+      new Request(
+        `http://localhost/api/workspace/rules/${approvedBody.rule.id}/archive`,
+        {
+          method: "POST",
+          headers: { cookie, "x-real-ip": "198.51.100.91" },
+        }
+      ),
+      { params: Promise.resolve({ id: approvedBody.rule.id }) }
+    );
+    expect(archiveRes.status).toBe(200);
+
+    const resolveRes = await resolveCasePost(
+      new Request(
+        `http://localhost/api/workspace/cases/${scan1.caseId}/resolve`,
+        {
+          method: "POST",
+          headers: { cookie, "x-real-ip": "198.51.100.91" },
+        }
+      ),
+      { params: Promise.resolve({ id: scan1.caseId }) }
+    );
+    expect(resolveRes.status).toBe(200);
+    expect(inMemoryStore.cases.get(scan1.caseId)?.status).toBe("resolved");
+  });
+});
+
+describe("Slice 3.1 — Live-Test Hardening & Safeguards", () => {
+  it("extracts pure 6-digit BIN from bank_bin display strings", () => {
+    expect(extractBankBinFromDisplay("MB (970422)")).toBe("970422");
+    expect(extractBankBinFromDisplay("VCB (970436) · Official")).toBe("970436");
+    expect(extractBankBinFromDisplay("970407")).toBe("970407");
+  });
+
+  it("sets recommendedIndex = -1 on clean ALLOW cases and calls GEMINI_PRIMARY_MODEL with 7s timeout", async () => {
+    expect(PROPOSER_GEMINI_TIMEOUT_MS).toBe(7_000);
+
+    const cleanTier1 = evaluateTier1Scan({
+      text: "Chuyen tien com trua van phong 120.000 VND",
+    });
+    const cleanCase: WorkspaceCaseWithIocs = {
+      id: "44444444-4444-4444-8444-444444444444",
+      maskedInputSummary: cleanTier1.maskedInputSummary,
+      riskScore: 10,
+      verdict: "ALLOW",
+      fallbackMode: "none",
+      evidenceBundle: cleanTier1.evidenceBundle,
+      status: "open",
+      createdAt: new Date(),
+      iocs: [
+        {
+          entityType: "bank_account",
+          entityKey: computeIocKey("bank_account", "970436:0011004567890"),
+          entityDisplay: "VCB · ****7890",
+        },
+      ],
+    };
+
+    const seed = buildSeedDataset();
+    const detResult = await proposeAndBacktestRules({
+      scanCase: cleanCase,
+      historicalTransactions: seed.transactions,
+      existingActiveRules: [],
+    });
+
+    expect(detResult.sourceCaseVerdict).toBe("ALLOW");
+    expect(detResult.isCleanSourceCase).toBe(true);
+    expect(detResult.recommendedIndex).toBe(-1);
+    expect(detResult.advisorySummaryVi).toContain("ALLOW");
+    expect(detResult.advisorySummaryEn).toContain("ALLOW");
+
+    process.env.GEMINI_API_KEY = "fake-primary-proposer-key";
+    process.env.GEMINI_PRIMARY_MODEL = "gemini-3.5-flash-lite";
+    process.env.GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        summaryVi: "Ca gốc là ALLOW, cần xác minh kỹ trước khi Approve.",
+        summaryEn: "Source case is ALLOW; review manually before approving.",
+        rationalesVi: ["Ca gốc ALLOW — không khuyến nghị tự động chặn."],
+        rationalesEn: ["Source case is ALLOW — auto-blocking disabled."],
+      }),
+    });
+
+    const aiResult = await proposeAndBacktestRules({
+      scanCase: cleanCase,
+      historicalTransactions: seed.transactions,
+      existingActiveRules: [],
+    });
+
+    expect(aiResult.advisoryTier).toBe("gemini_flash_lite");
+    expect(aiResult.advisoryModel).toBe("gemini-3.5-flash-lite");
+    expect(mockGenerateContent).toHaveBeenCalledWith(
+      expect.objectContaining({ model: "gemini-3.5-flash-lite" })
+    );
+  });
+});

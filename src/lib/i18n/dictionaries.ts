@@ -167,6 +167,107 @@ export interface Dictionary {
     loopTitle: string;
     loopBody: string;
     backToShield: string;
+    loadingSession: string;
+    signInTitle: string;
+    signInBody: string;
+    signInButton: string;
+    signingInButton: string;
+    signOutButton: string;
+    sessionActiveLabel: string;
+    refreshButton: string;
+    pauseSyncButton: string;
+    resumeSyncButton: string;
+    syncLive: string;
+    syncPaused: string;
+    syncIdlePaused: string;
+    syncHidden: string;
+    lastSyncedLabel: string;
+    seedButton: string;
+    seedingButton: string;
+    seedSuccess: string;
+    seedBannerTitle: string;
+    seedBannerBody: string;
+    approveSuccessTitle: string;
+    approveSuccessBody: string;
+    jumpToSurface1Button: string;
+    statEscalated: string;
+    statOpen: string;
+    statHubIocs: string;
+    statActiveRules: string;
+    statHistoricalTx: string;
+    queueTitle: string;
+    queueFilterAll: string;
+    queueFilterEscalated: string;
+    queueFilterOpen: string;
+    queueFilterResolved: string;
+    queueEmpty: string;
+    queueProposeButton: string;
+    queueResolveButton: string;
+    queueResolvedBadge: string;
+    queueSelectHint: string;
+    queueStatusLabels: {
+      open: string;
+      escalated: string;
+      resolved: string;
+    };
+    graphTitle: string;
+    graphSubtitle: string;
+    graphHubBadge: string;
+    graphEmpty: string;
+    graphInspectorHeading: string;
+    graphInspectorEmpty: string;
+    graphInspectorCaseTitle: string;
+    graphInspectorIocTitle: string;
+    graphInspectorLinkedCases: string;
+    graphInspectorProposeBtn: string;
+    graphInspectorBacktestIocBtn: string;
+    backtestHeading: string;
+    backtestSubtitle: string;
+    backtestRunCustomBtn: string;
+    backtestRunning: string;
+    backtestNoCandidates: string;
+    backtestRecommendedBadge: string;
+    backtestZeroDayBadge: string;
+    backtestCleanCaseWarningTitle: string;
+    backtestCleanCaseWarningBody: string;
+    backtestCustomHeading: string;
+    backtestPatternTypeLabel: string;
+    backtestPatternValueLabel: string;
+    backtestPatternValuePlaceholder: string;
+    backtestActionLabel: string;
+    backtestRuleNameLabel: string;
+    backtestRuleNamePlaceholder: string;
+    backtestMetricNewScams: string;
+    backtestMetricCaught: string;
+    backtestMetricFalsePositives: string;
+    backtestMetricFpr: string;
+    backtestMetricPrecision: string;
+    backtestMetricRecall: string;
+    backtestCleanRefsLabel: string;
+    backtestHighFprWarning: string;
+    backtestConfirmHighFprLabel: string;
+    backtestApproveButton: string;
+    backtestApprovingButton: string;
+    backtestAdvisoryAi: string;
+    backtestAdvisoryDet: string;
+    rulesTableHeading: string;
+    rulesTableEmpty: string;
+    rulesStatusLabels: {
+      active: string;
+      draft: string;
+      archived: string;
+    };
+    rulesApproveDraftButton: string;
+    rulesArchiveButton: string;
+    rulesBacktestRowButton: string;
+    errors: {
+      unauthorized: string;
+      network: string;
+      validation: string;
+      highFprGuard: string;
+      shortKeyword: string;
+      rateLimited: string;
+    };
   };
   status: {
     sliceTag: string;
@@ -357,9 +458,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       title: "Hàng đợi ca Zero-Day, Entity Graph & Historical Backtest",
       subtitle:
         "Không gian vận hành giúp chuyên viên chống gian lận quan sát ca mới (đã ẩn danh PII), kiểm chứng tỷ lệ chặn nhầm trước khi duyệt luật chặn tức thì sang Surface 1.",
-      skeletonNoticeTitle: "Trạng thái hiện tại: Slice 0 Walking Skeleton",
+      skeletonNoticeTitle: "Trạng thái hiện tại: Slice 3 Fraud Ops Live",
       skeletonNoticeBody:
-        "Giao diện khung Surface 2 đã thông tuyến và hỗ trợ chuyển ngữ VI | EN. Hàng đợi ca ẩn danh PII, biểu đồ @xyflow/react và động cơ Historical Backtest sẽ được triển khai ở Slice 3.",
+        "Hàng đợi ca ẩn danh PII, biểu đồ @xyflow/react và động cơ Historical Backtest đã kết nối trực tiếp PostgreSQL (Zero RAM Cache).",
       modulesHeading: "3 phân khu nghiệp vụ trên bàn làm việc Ops",
       modules: {
         queueTitle: "1. Hàng đợi Zero-Day (Ẩn danh PII)",
@@ -376,10 +477,123 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       loopBody:
         "Mọi rule được bấm Approve sẽ ghi thẳng vào PostgreSQL. Surface 1 truy vấn trực tiếp Neon HTTP trong mỗi lượt quét nên quy tắc mới có hiệu lực chặn ngay lập tức.",
       backToShield: "Quay lại Surface 1 (/)",
+      loadingSession: "Đang kiểm tra phiên Ops...",
+      signInTitle: "Yêu cầu xác thực phiên Chuyên viên Fraud Ops",
+      signInBody:
+        "Phiên Demo dùng cookie HttpOnly ký HMAC-SHA256 nhằm bảo vệ danh sách luật chặn và hạn chế truy vấn thừa lên Neon Postgres.",
+      signInButton: "Đăng nhập Chuyên viên Demo (1-Click)",
+      signingInButton: "Đang tạo phiên HMAC...",
+      signOutButton: "Đăng xuất",
+      sessionActiveLabel: "Phiên Ops",
+      refreshButton: "Làm mới ngay",
+      pauseSyncButton: "Tạm dừng đồng bộ",
+      resumeSyncButton: "Tiếp tục đồng bộ",
+      syncLive: "Đang đồng bộ 5s (tab đang mở)",
+      syncPaused: "Đã tạm dừng polling thủ công",
+      syncIdlePaused: "Đã tự dừng polling sau 10 phút không thao tác (Neon Guard)",
+      syncHidden: "Tạm ngưng khi tab bị ẩn (Neon Guard)",
+      lastSyncedLabel: "Cập nhật lúc",
+      seedButton: "Nạp Seed (35 GD + 3 Rule)",
+      seedingButton: "Đang nạp Seed...",
+      seedSuccess: "Đã nạp sẵn dữ liệu lịch sử & quy tắc mẫu (idempotent).",
+      seedBannerTitle: "Chưa có tập giao dịch lịch sử để chạy Historical Backtest",
+      seedBannerBody:
+        "Bấm nạp nhanh 35 giao dịch đã ẩn danh PII (20 sạch + 15 lừa đảo 5 kịch bản VN) và 3 rule mẫu để đo tỷ lệ chặn nhầm trước khi Approve.",
+      approveSuccessTitle: "Đã kích hoạt Rule LIVE trên PostgreSQL",
+      approveSuccessBody:
+        "Quy tắc vừa duyệt đã có hiệu lực chặn tức thì (< 50ms) ở Tầng 1 của Surface 1 (Zero RAM Cache).",
+      jumpToSurface1Button: "Chuyển ngay về Surface 1 (/) kiểm chứng chặn",
+      statEscalated: "Ca Escalated",
+      statOpen: "Ca Open",
+      statHubIocs: "Hub IOC (>= 2 ca)",
+      statActiveRules: "Rule đang hiệu lực",
+      statHistoricalTx: "GD lịch sử Backtest",
+      queueTitle: "1. Hàng đợi Zero-Day Cases (Ẩn danh PII)",
+      queueFilterAll: "Tất cả",
+      queueFilterEscalated: "Escalated",
+      queueFilterOpen: "Open",
+      queueFilterResolved: "Resolved",
+      queueEmpty:
+        "Chưa có ca nào trong bộ lọc này. Hãy quét thử và bấm Escalate từ Surface 1 (/).",
+      queueProposeButton: "Đề xuất Rule & Backtest",
+      queueResolveButton: "Đánh dấu Resolved",
+      queueResolvedBadge: "Đã đóng",
+      queueSelectHint: "Chọn một ca bên dưới để trích xuất IOC và chạy Historical Backtest:",
+      queueStatusLabels: {
+        open: "OPEN",
+        escalated: "ESCALATED",
+        resolved: "RESOLVED",
+      },
+      graphTitle: "3. Fraud Entity Graph (@xyflow/react)",
+      graphSubtitle:
+        "Liên kết Case <-> IOC đã ẩn danh PII. Các nút Hub viền nổi bật liên kết từ 2 ca nghi ngờ trở lên.",
+      graphHubBadge: "HUB",
+      graphEmpty: "Chưa có nút đồ thị nào. Hãy nạp ca từ Surface 1 để xem mạng lưới IOC.",
+      graphInspectorHeading: "Inspector nút đang chọn",
+      graphInspectorEmpty: "Nhấp vào 1 nút Case hoặc IOC trên đồ thị để xem chi tiết.",
+      graphInspectorCaseTitle: "Chi tiết Scan Case (PII-Masked)",
+      graphInspectorIocTitle: "Chi tiết Thực thể IOC",
+      graphInspectorLinkedCases: "Số ca liên kết",
+      graphInspectorProposeBtn: "Phân tích & Backtest ca này",
+      graphInspectorBacktestIocBtn: "Đưa IOC sang Custom Backtest",
+      backtestHeading: "2. Đề xuất Rule + Historical Transaction Backtest",
+      backtestSubtitle:
+        "Mô phỏng tác động của rule ứng viên trên toàn bộ kho giao dịch lịch sử trước khi đẩy Live.",
+      backtestRunCustomBtn: "Chạy Backtest thử nghiệm",
+      backtestRunning: "Đang mô phỏng Historical Backtest...",
+      backtestNoCandidates:
+        "Chọn một ca từ Hàng đợi bên trái hoặc nhập Rule tùy chỉnh bên dưới để chạy mô phỏng Backtest.",
+      backtestRecommendedBadge: "Khuyến nghị 0% FPR",
+      backtestZeroDayBadge: "Zero-Day đích danh · 0% FPR",
+      backtestCleanCaseWarningTitle:
+        "Cảnh báo: Ca gốc đang được đánh giá ALLOW (rủi ro thấp)",
+      backtestCleanCaseWarningBody:
+        "Hệ thống KHÔNG tự khuyến nghị chặn các thực thể từ giao dịch sạch. Hãy xác minh thủ công thật kỹ trước khi bấm Approve.",
+      backtestCustomHeading: "4. Mô phỏng Rule tùy chỉnh (so sánh rule hẹp vs bank_bin)",
+      backtestPatternTypeLabel: "Loại mẫu (Pattern Type)",
+      backtestPatternValueLabel: "Giá trị khớp (Pattern Value)",
+      backtestPatternValuePlaceholder: "Ví dụ: 970422 hoặc huy the hoi vien",
+      backtestActionLabel: "Hành động",
+      backtestRuleNameLabel: "Tên Rule hiển thị",
+      backtestRuleNamePlaceholder: "Mô tả ngắn mục tiêu rule...",
+      backtestMetricNewScams: "Ca lừa đảo bắt thêm",
+      backtestMetricCaught: "Tổng ca Scam bắt được",
+      backtestMetricFalsePositives: "Chặn nhầm GD sạch",
+      backtestMetricFpr: "Tỷ lệ False Positive",
+      backtestMetricPrecision: "Precision",
+      backtestMetricRecall: "Recall",
+      backtestCleanRefsLabel: "Mã giao dịch sạch bị chặn nhầm",
+      backtestHighFprWarning:
+        "CẢNH BÁO RỦI RO CHẶN NHẦM CAO (> 10%): Rule này đang ảnh hưởng nhiều giao dịch sạch. Bạn phải xác nhận rõ trước khi đẩy Live.",
+      backtestConfirmHighFprLabel:
+        "Tôi đã xem danh sách giao dịch sạch bị ảnh hưởng và xác nhận vẫn muốn Approve rule có FPR > 10%.",
+      backtestApproveButton: "Approve & Đẩy Live sang Surface 1",
+      backtestApprovingButton: "Đang xác thực & lưu...",
+      backtestAdvisoryAi: "Nhận xét Gemini Flash-Lite",
+      backtestAdvisoryDet: "Đánh giá Deterministic",
+      rulesTableHeading: "5. Quản trị vòng đời Fraud Rules (Postgres Live)",
+      rulesTableEmpty: "Chưa có rule nào trong Postgres. Hãy bấm Seed để nạp 3 rule mẫu.",
+      rulesStatusLabels: {
+        active: "ACTIVE",
+        draft: "DRAFT",
+        archived: "ARCHIVED",
+      },
+      rulesApproveDraftButton: "Approve Live",
+      rulesArchiveButton: "Archive",
+      rulesBacktestRowButton: "Backtest",
+      errors: {
+        unauthorized: "Phiên chuyên viên chưa kích hoạt hoặc đã hết hạn. Vui lòng đăng nhập lại.",
+        network: "Không thể kết nối API Fraud Ops. Vui lòng thử lại.",
+        validation: "Giá trị rule không hợp lệ (ví dụ HMAC phải đúng 64 ký tự hex, BIN 6 chữ số).",
+        highFprGuard:
+          "Server từ chối Approve vì False Positive Rate > 10%. Hãy tick xác nhận nếu bạn thực sự muốn kích hoạt.",
+        shortKeyword: "Từ khóa qr_purpose_keyword / domain_keyword phải dài tối thiểu 4 ký tự.",
+        rateLimited: "Thao tác quá nhanh. Vui lòng chờ vài giây rồi thử lại.",
+      },
     },
     status: {
-      sliceTag: "SLICE 2 · PRE-PAYMENT SHIELD LIVE",
-      notImplemented: "Chờ lắp đặt ở Slice tiếp theo",
+      sliceTag: "SLICE 3 · DUAL-SURFACE LIVE",
+      notImplemented: "Đã kích hoạt ở Slice 3",
     },
   },
   en: {
@@ -564,9 +778,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       title: "Zero-Day Case Queue, Entity Graph & Historical Backtest",
       subtitle:
         "Operational workspace enabling fraud analysts to inspect PII-masked cases, measure false-positive impact on historical transactions, and push live blocking rules to Surface 1.",
-      skeletonNoticeTitle: "Current Status: Slice 0 Walking Skeleton",
+      skeletonNoticeTitle: "Current Status: Slice 3 Fraud Ops Live",
       skeletonNoticeBody:
-        "Surface 2 routing and VI | EN switching are active. The PII-masked case queue, @xyflow/react entity graph, and Historical Backtest engine will be implemented in Slice 3.",
+        "The PII-masked case queue, @xyflow/react entity graph, and Historical Backtest engine are live on PostgreSQL with Zero Server-RAM Cache.",
       modulesHeading: "3 core Fraud Ops workspace modules",
       modules: {
         queueTitle: "1. Zero-Day Case Queue (PII-Masked)",
@@ -583,10 +797,123 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       loopBody:
         "Approved rules persist straight to PostgreSQL. Every Surface 1 scan queries active rules directly over Neon HTTP so new blocks take effect immediately across instances.",
       backToShield: "Back to Surface 1 (/)",
+      loadingSession: "Checking Ops session...",
+      signInTitle: "Fraud Ops Analyst Session Required",
+      signInBody:
+        "Demo sign-in issues an HMAC-SHA256 HttpOnly cookie to protect active rule disclosures and shield Neon Postgres from unauthenticated bots.",
+      signInButton: "Sign In Demo Analyst (1-Click)",
+      signingInButton: "Signing HMAC session...",
+      signOutButton: "Sign out",
+      sessionActiveLabel: "Ops Session",
+      refreshButton: "Refresh now",
+      pauseSyncButton: "Pause sync",
+      resumeSyncButton: "Resume sync",
+      syncLive: "Live 5s polling (visible tab)",
+      syncPaused: "Polling paused manually",
+      syncIdlePaused: "Polling auto-paused after 10m inactivity (Neon Guard)",
+      syncHidden: "Polling suspended while tab is hidden (Neon Guard)",
+      lastSyncedLabel: "Last synced",
+      seedButton: "Seed Sample Data (35 Txs + 3 Rules)",
+      seedingButton: "Seeding database...",
+      seedSuccess: "Idempotently seeded 35 historical transactions and 3 starter rules.",
+      seedBannerTitle: "Historical corpus is empty — Seed data required for Backtest",
+      seedBannerBody:
+        "Click once to load 35 anonymized historical transactions (20 clean + 15 scams across 5 VN categories) and 3 sample rules to measure FPR safely.",
+      approveSuccessTitle: "Fraud Rule Activated LIVE in PostgreSQL",
+      approveSuccessBody:
+        "Your newly approved rule is active immediately across all Surface 1 scans (< 50ms Tier 1 enforcement, Zero RAM Cache).",
+      jumpToSurface1Button: "Open Surface 1 (/) to Verify Live Block",
+      statEscalated: "Escalated Cases",
+      statOpen: "Open Cases",
+      statHubIocs: "Hub IOCs (degree >= 2)",
+      statActiveRules: "Active Rules",
+      statHistoricalTx: "Historical Corpus",
+      queueTitle: "1. Zero-Day Case Queue (PII-Masked)",
+      queueFilterAll: "All",
+      queueFilterEscalated: "Escalated",
+      queueFilterOpen: "Open",
+      queueFilterResolved: "Resolved",
+      queueEmpty:
+        "No cases match this filter yet. Run a scan and escalate a suspicious case from Surface 1 (/).",
+      queueProposeButton: "Propose Rule & Backtest",
+      queueResolveButton: "Mark Resolved",
+      queueResolvedBadge: "Resolved",
+      queueSelectHint: "Select a case to extract deterministic IOCs and run Historical Backtest:",
+      queueStatusLabels: {
+        open: "OPEN",
+        escalated: "ESCALATED",
+        resolved: "RESOLVED",
+      },
+      graphTitle: "3. Fraud Entity Graph (@xyflow/react)",
+      graphSubtitle:
+        "Links PII-masked cases and IOCs. Highlighted Hub IOCs connect 2 or more suspicious reports.",
+      graphHubBadge: "HUB",
+      graphEmpty: "No graph nodes yet. Submit or seed cases to inspect cross-case IOC hubs.",
+      graphInspectorHeading: "Selected Node Inspector",
+      graphInspectorEmpty: "Click any Case or IOC node in the graph to inspect linked entities.",
+      graphInspectorCaseTitle: "Scan Case Details (PII-Masked)",
+      graphInspectorIocTitle: "IOC Entity Details",
+      graphInspectorLinkedCases: "Linked cases",
+      graphInspectorProposeBtn: "Propose & Backtest Case",
+      graphInspectorBacktestIocBtn: "Load IOC into Custom Backtest",
+      backtestHeading: "2. Rule Proposal + Historical Transaction Backtest",
+      backtestSubtitle:
+        "Simulate candidate rules against anonymized historical transactions before pushing live blocks.",
+      backtestRunCustomBtn: "Run Custom Backtest",
+      backtestRunning: "Running Historical Backtest...",
+      backtestNoCandidates:
+        "Select a case from the queue or submit a Custom Rule below to simulate historical precision and FPR.",
+      backtestRecommendedBadge: "Recommended 0% FPR",
+      backtestZeroDayBadge: "Targeted Zero-Day · 0% FPR",
+      backtestCleanCaseWarningTitle:
+        "Caution: Source case is rated ALLOW (low risk)",
+      backtestCleanCaseWarningBody:
+        "Auto-recommendation is disabled for low-risk ALLOW cases. Verify manually before approving any blocking rule.",
+      backtestCustomHeading: "4. Custom Rule Backtest Simulator (narrow IOC vs broad BIN)",
+      backtestPatternTypeLabel: "Pattern Type",
+      backtestPatternValueLabel: "Pattern Value",
+      backtestPatternValuePlaceholder: "e.g. 970422 or huy the hoi vien",
+      backtestActionLabel: "Action",
+      backtestRuleNameLabel: "Rule Display Name",
+      backtestRuleNamePlaceholder: "Concise rule description...",
+      backtestMetricNewScams: "Newly Caught Scams",
+      backtestMetricCaught: "Total Scams Caught",
+      backtestMetricFalsePositives: "Clean False Positives",
+      backtestMetricFpr: "False Positive Rate",
+      backtestMetricPrecision: "Precision",
+      backtestMetricRecall: "Recall",
+      backtestCleanRefsLabel: "Impacted clean tx refs",
+      backtestHighFprWarning:
+        "HIGH FALSE POSITIVE WARNING (> 10% FPR): This rule blocks legitimate clean transactions. Explicit confirmation is required before approving.",
+      backtestConfirmHighFprLabel:
+        "I reviewed the impacted clean transactions and explicitly confirm approving a rule with > 10% FPR.",
+      backtestApproveButton: "Approve & Push Live to Surface 1",
+      backtestApprovingButton: "Validating & saving...",
+      backtestAdvisoryAi: "Gemini Flash-Lite Commentary",
+      backtestAdvisoryDet: "Deterministic Evaluation",
+      rulesTableHeading: "5. Fraud Rules Lifecycle (Postgres Live)",
+      rulesTableEmpty: "No rules persisted yet. Click Seed to load 3 starter rules.",
+      rulesStatusLabels: {
+        active: "ACTIVE",
+        draft: "DRAFT",
+        archived: "ARCHIVED",
+      },
+      rulesApproveDraftButton: "Approve Live",
+      rulesArchiveButton: "Archive",
+      rulesBacktestRowButton: "Backtest",
+      errors: {
+        unauthorized: "Analyst session missing or expired. Please sign in again.",
+        network: "Unable to reach Fraud Ops API. Please retry.",
+        validation: "Invalid rule pattern format (e.g. 64-char hex for HMAC, 6 digits for BIN).",
+        highFprGuard:
+          "Server blocked Approve because False Positive Rate > 10%. Confirm the checkbox if intentional.",
+        shortKeyword: "qr_purpose_keyword and domain_keyword must be at least 4 characters long.",
+        rateLimited: "Rate limit exceeded. Please wait a few seconds before retrying.",
+      },
     },
     status: {
-      sliceTag: "SLICE 2 · PRE-PAYMENT SHIELD LIVE",
-      notImplemented: "Scheduled for upcoming slices",
+      sliceTag: "SLICE 3 · DUAL-SURFACE LIVE",
+      notImplemented: "Live in Slice 3",
     },
   },
 };

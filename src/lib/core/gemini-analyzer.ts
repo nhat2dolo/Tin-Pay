@@ -562,9 +562,16 @@ function mergeTier1WithAi(params: {
   const localizedTactics =
     input.locale === "en" ? safeTacticsEn : safeTacticsVi;
 
-  const safeRecipientName = sanitizeOptionalMasked(aiData.extractedRecipientName);
-  const safeChatSummaryVi = sanitizeOptionalMasked(aiData.extractedChatSummaryVi);
-  const safeChatSummaryEn = sanitizeOptionalMasked(aiData.extractedChatSummaryEn);
+  const hasImage = Boolean(input.image);
+  const safeRecipientName = hasImage
+    ? sanitizeOptionalMasked(aiData.extractedRecipientName)
+    : null;
+  const safeChatSummaryVi = hasImage
+    ? sanitizeOptionalMasked(aiData.extractedChatSummaryVi)
+    : null;
+  const safeChatSummaryEn = hasImage
+    ? sanitizeOptionalMasked(aiData.extractedChatSummaryEn)
+    : null;
 
   const safeQuestionsVi: [string, string, string] = [
     maskPiiText(

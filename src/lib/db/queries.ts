@@ -1,4 +1,9 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import type { HistoricalTransactionInput } from "@/lib/core/backtest";
+import type {
+  WorkspaceCaseWithIocs,
+  WorkspaceIocItem,
+} from "@/lib/core/entity-graph";
 import type { ActiveFraudRule, ExtractedIoc } from "@/lib/core/rule-engine";
 import { getDb, type AppDb } from "@/lib/db/client";
 import {
@@ -6,9 +11,13 @@ import {
   fraudRules,
   historicalTransactions,
   scanCases,
+  type BacktestSummaryJson,
   type CaseStatus,
   type EvidenceBundleJson,
   type FallbackMode,
+  type FraudRuleRow,
+  type RuleAction,
+  type RulePatternType,
   type VerdictLevel,
 } from "@/lib/db/schema";
 import { buildSeedDataset } from "@/lib/db/seed-data";
@@ -255,5 +264,386 @@ export async function seedDatabaseIdempotent(
   return {
     transactionsSeeded: dataset.transactions.length,
     rulesSeeded: dataset.rules.length,
+  };
+}
+
+export interface WorkspaceSnapshotStats {
+  totalCases: number;
+  escalatedCount: number;
+  openCount: number;
+  resolvedCount: number;
+  activeRulesCount: number;
+  draftRulesCount: number;
+  archivedRulesCount: number;
+  historicalTxCount: number;
+}
+
+export interface WorkspaceSnapshot {
+  cases: WorkspaceCaseWithIocs[];
+  rules: FraudRuleRow[];
+  stats: WorkspaceSnapshotStats;
+}
+
+/**
+ * Loads Surface 2 Fraud Ops state (top 50 prioritized cases + IOCs, all fraud_rules,
+ * and historical corpus count) without server RAM caching or `.transaction()`.
+ */
+export async function getWorkspaceSnapshot(
+  db: AppDb = getDb()
+): Promise<WorkspaceSnapshot> {
+  const [caseRows, ruleRows, histCountRows] = await Promise.all([
+    db
+      .select()
+      .from(scanCases)
+      .orderBy(
+        sql`CASE ${scanCases.status} WHEN 'escalated' THEN 0 WHEN 'open' THEN 1 ELSE 2 END`,
+        desc(scanCases.createdAt)
+      )
+      .limit(50),
+    db
+      .select()
+      .from(fraudRules)
+      .orderBy(
+        sql`CASE ${fraudRules.status} WHEN 'active' THEN 0 WHEN 'draft' THEN 1 ELSE 2 END`,
+        sql`${fraudRules.approvedAt} DESC NULLS LAST`,
+        desc(fraudRules.createdAt)
+      ),
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(historicalTransactions),
+  ]);
+
+  const caseIds = caseRows.map((row) => row.id);
+  const iocRows =
+    caseIds.length > 0
+      ? await db
+          .select({
+            id: caseIocs.id,
+            caseId: caseIocs.caseId,
+            entityType: caseIocs.entityType,
+            entityKey: caseIocs.entityKey,
+            entityDisplay: caseIocs.entityDisplay,
+          })
+          .from(caseIocs)
+          .where(inArray(caseIocs.caseId, caseIds))
+      : [];
+
+  const iocsByCaseId = new Map<string, WorkspaceIocItem[]>();
+  for (const row of iocRows) {
+    const bucket = iocsByCaseId.get(row.caseId);
+    const item: WorkspaceIocItem = {
+      id: row.id,
+      entityType: row.entityType,
+      entityKey: row.entityKey,
+      entityDisplay: row.entityDisplay,
+    };
+    if (bucket) {
+      bucket.push(item);
+    } else {
+      iocsByCaseId.set(row.caseId, [item]);
+    }
+  }
+
+  const cases: WorkspaceCaseWithIocs[] = caseRows.map((row) => ({
+    id: row.id,
+    maskedInputSummary: row.maskedInputSummary,
+    riskScore: row.riskScore,
+    verdict: row.verdict,
+    fallbackMode: row.fallbackMode,
+    evidenceBundle: row.evidenceBundle,
+    status: row.status,
+    createdAt: row.createdAt,
+    iocs: iocsByCaseId.get(row.id) ?? [],
+  }));
+
+  let escalatedCount = 0;
+  let openCount = 0;
+  let resolvedCount = 0;
+  for (const c of cases) {
+    if (c.status === "escalated") escalatedCount += 1;
+    else if (c.status === "open") openCount += 1;
+    else resolvedCount += 1;
+  }
+
+  let activeRulesCount = 0;
+  let draftRulesCount = 0;
+  let archivedRulesCount = 0;
+  for (const r of ruleRows) {
+    if (r.status === "active") activeRulesCount += 1;
+    else if (r.status === "draft") draftRulesCount += 1;
+    else archivedRulesCount += 1;
+  }
+
+  return {
+    cases,
+    rules: ruleRows,
+    stats: {
+      totalCases: cases.length,
+      escalatedCount,
+      openCount,
+      resolvedCount,
+      activeRulesCount,
+      draftRulesCount,
+      archivedRulesCount,
+      historicalTxCount: Number(histCountRows[0]?.count ?? 0),
+    },
+  };
+}
+
+export async function getScanCaseWithIocsById(
+  caseId: string,
+  db: AppDb = getDb()
+): Promise<WorkspaceCaseWithIocs | null> {
+  const rows = await db
+    .select()
+    .from(scanCases)
+    .where(eq(scanCases.id, caseId))
+    .limit(1);
+
+  const row = rows[0];
+  if (!row) return null;
+
+  const iocRows = await db
+    .select({
+      id: caseIocs.id,
+      entityType: caseIocs.entityType,
+      entityKey: caseIocs.entityKey,
+      entityDisplay: caseIocs.entityDisplay,
+    })
+    .from(caseIocs)
+    .where(eq(caseIocs.caseId, row.id));
+
+  return {
+    id: row.id,
+    maskedInputSummary: row.maskedInputSummary,
+    riskScore: row.riskScore,
+    verdict: row.verdict,
+    fallbackMode: row.fallbackMode,
+    evidenceBundle: row.evidenceBundle,
+    status: row.status,
+    createdAt: row.createdAt,
+    iocs: iocRows,
+  };
+}
+
+export async function getHistoricalTransactionsForBacktest(
+  db: AppDb = getDb()
+): Promise<HistoricalTransactionInput[]> {
+  const rows = await db
+    .select({
+      txRef: historicalTransactions.txRef,
+      isScam: historicalTransactions.isScam,
+      category: historicalTransactions.category,
+      amountVnd: historicalTransactions.amountVnd,
+      bankBin: historicalTransactions.bankBin,
+      accountKeyHmac: historicalTransactions.accountKeyHmac,
+      accountDisplayMasked: historicalTransactions.accountDisplayMasked,
+      domain: historicalTransactions.domain,
+      rawSignals: historicalTransactions.rawSignals,
+    })
+    .from(historicalTransactions);
+
+  return rows;
+}
+
+export type ApproveFraudRuleResult =
+  | { outcome: "not_found" }
+  | {
+      outcome: "approved";
+      rule: FraudRuleRow;
+      updatedExisting: boolean;
+    };
+
+/**
+ * Activates an existing rule by `ruleId` or deduplicates `(patternType, patternValue)`,
+ * persisting `status = "active"` directly to Postgres for immediate Surface 1 enforcement.
+ */
+export async function approveFraudRule(
+  params: {
+    ruleId?: string;
+    name: string;
+    patternType: RulePatternType;
+    patternValue: string;
+    action: RuleAction;
+    sourceCaseId?: string | null;
+    backtestSummary: BacktestSummaryJson;
+    approvedBy: string;
+  },
+  db: AppDb = getDb()
+): Promise<ApproveFraudRuleResult> {
+  const now = new Date();
+
+  if (params.ruleId) {
+    const updatedRows = await db
+      .update(fraudRules)
+      .set({
+        name: params.name,
+        status: "active",
+        patternType: params.patternType,
+        patternValue: params.patternValue,
+        action: params.action,
+        backtestSummary: params.backtestSummary,
+        approvedBy: params.approvedBy,
+        approvedAt: now,
+        ...(params.sourceCaseId !== undefined
+          ? { sourceCaseId: params.sourceCaseId }
+          : {}),
+      })
+      .where(eq(fraudRules.id, params.ruleId))
+      .returning();
+
+    const updated = updatedRows[0];
+    if (!updated) return { outcome: "not_found" };
+    return { outcome: "approved", rule: updated, updatedExisting: true };
+  }
+
+  const existingRows = await db
+    .select({ id: fraudRules.id })
+    .from(fraudRules)
+    .where(
+      and(
+        eq(fraudRules.patternType, params.patternType),
+        eq(fraudRules.patternValue, params.patternValue)
+      )
+    )
+    .limit(1);
+
+  const existing = existingRows[0];
+  if (existing) {
+    const updatedRows = await db
+      .update(fraudRules)
+      .set({
+        name: params.name,
+        status: "active",
+        action: params.action,
+        backtestSummary: params.backtestSummary,
+        approvedBy: params.approvedBy,
+        approvedAt: now,
+        ...(params.sourceCaseId !== undefined
+          ? { sourceCaseId: params.sourceCaseId }
+          : {}),
+      })
+      .where(eq(fraudRules.id, existing.id))
+      .returning();
+
+    const updated = updatedRows[0];
+    if (!updated) {
+      throw new Error("Failed to activate existing fraud rule");
+    }
+    return { outcome: "approved", rule: updated, updatedExisting: true };
+  }
+
+  const insertedRows = await db
+    .insert(fraudRules)
+    .values({
+      name: params.name,
+      status: "active",
+      patternType: params.patternType,
+      patternValue: params.patternValue,
+      action: params.action,
+      sourceCaseId: params.sourceCaseId ?? null,
+      backtestSummary: params.backtestSummary,
+      approvedBy: params.approvedBy,
+      approvedAt: now,
+    })
+    .returning();
+
+  const inserted = insertedRows[0];
+  if (!inserted) {
+    throw new Error("Failed to insert approved fraud rule");
+  }
+
+  return { outcome: "approved", rule: inserted, updatedExisting: false };
+}
+
+export type ArchiveFraudRuleResult =
+  | { outcome: "not_found" }
+  | {
+      outcome: "archived";
+      ruleId: string;
+      status: "archived";
+      alreadyArchived: boolean;
+    };
+
+export async function archiveFraudRule(
+  ruleId: string,
+  db: AppDb = getDb()
+): Promise<ArchiveFraudRuleResult> {
+  const existingRows = await db
+    .select({ id: fraudRules.id, status: fraudRules.status })
+    .from(fraudRules)
+    .where(eq(fraudRules.id, ruleId))
+    .limit(1);
+
+  const existing = existingRows[0];
+  if (!existing) return { outcome: "not_found" };
+  if (existing.status === "archived") {
+    return {
+      outcome: "archived",
+      ruleId: existing.id,
+      status: "archived",
+      alreadyArchived: true,
+    };
+  }
+
+  const updatedRows = await db
+    .update(fraudRules)
+    .set({ status: "archived" })
+    .where(eq(fraudRules.id, ruleId))
+    .returning();
+
+  const updated = updatedRows[0];
+  if (!updated) return { outcome: "not_found" };
+  return {
+    outcome: "archived",
+    ruleId: updated.id,
+    status: "archived",
+    alreadyArchived: false,
+  };
+}
+
+export type ResolveScanCaseResult =
+  | { outcome: "not_found" }
+  | {
+      outcome: "resolved";
+      caseId: string;
+      status: "resolved";
+      alreadyResolved: boolean;
+    };
+
+export async function resolveScanCase(
+  caseId: string,
+  db: AppDb = getDb()
+): Promise<ResolveScanCaseResult> {
+  const existingRows = await db
+    .select({ id: scanCases.id, status: scanCases.status })
+    .from(scanCases)
+    .where(eq(scanCases.id, caseId))
+    .limit(1);
+
+  const existing = existingRows[0];
+  if (!existing) return { outcome: "not_found" };
+  if (existing.status === "resolved") {
+    return {
+      outcome: "resolved",
+      caseId: existing.id,
+      status: "resolved",
+      alreadyResolved: true,
+    };
+  }
+
+  const updatedRows = await db
+    .update(scanCases)
+    .set({ status: "resolved" })
+    .where(eq(scanCases.id, caseId))
+    .returning();
+
+  const updated = updatedRows[0];
+  if (!updated) return { outcome: "not_found" };
+  return {
+    outcome: "resolved",
+    caseId: updated.id,
+    status: "resolved",
+    alreadyResolved: false,
   };
 }

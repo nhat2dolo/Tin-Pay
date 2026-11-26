@@ -912,4 +912,50 @@ describe("Slice 2.5 — Score<->Verdict Sync, Timeout, OCR & Local QR Preview", 
     expect(parseVietQrClientPreview("https://vneid-capnhat.top/app.apk")).toBeNull();
     expect(parseVietQrClientPreview(`${qrAccount.slice(0, -4)}0000`)).toBeNull();
   });
+
+  it("forces extracted OCR fields to null on text-only /api/analyze requests even when Gemini returns them", async () => {
+    mockGenerateContent.mockResolvedValueOnce(
+      makeGeminiResponse({
+        riskScore: 68,
+        verdict: "COOLING_OFF",
+        extractedRecipientName: "NGUYEN VAN A",
+        extractedChatSummaryVi: "Shipper yêu cầu đóng phí hội viên",
+        extractedChatSummaryEn: "Shipper demands membership cancellation fee",
+      })
+    );
+
+    const res = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "203.0.113.45",
+        },
+        body: JSON.stringify({
+          text: "Shipper bao dong phi huy the hoi vien trong 15 phut",
+          locale: "vi",
+        }),
+      })
+    );
+    const body = (await res.json()) as {
+      extractedRecipientName: string | null;
+      extractedChatSummaryVi: string | null;
+      extractedChatSummaryEn: string | null;
+      evidenceBundle: {
+        aiSummary: {
+          extractedRecipientName: string | null;
+          extractedChatSummaryVi: string | null;
+          extractedChatSummaryEn: string | null;
+        };
+      };
+    };
+
+    expect(res.status).toBe(200);
+    expect(body.extractedRecipientName).toBeNull();
+    expect(body.extractedChatSummaryVi).toBeNull();
+    expect(body.extractedChatSummaryEn).toBeNull();
+    expect(body.evidenceBundle.aiSummary.extractedRecipientName).toBeNull();
+    expect(body.evidenceBundle.aiSummary.extractedChatSummaryVi).toBeNull();
+    expect(body.evidenceBundle.aiSummary.extractedChatSummaryEn).toBeNull();
+  });
 });

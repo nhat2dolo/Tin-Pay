@@ -428,13 +428,16 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     } else {
       const extractedQrUrls = extractUrlsFromText(trimmedQr);
       injectionSources.push(trimmedQr);
-      if (extractedQrUrls.length > 0) {
+      if (extractedQrUrls.length > 0 && !trimmedQr.startsWith("000201")) {
         // Non-VietQR URL payload (Quishing / web URL QR): analyze URLs directly without CRC penalty
         isUrlQr = true;
         qrUrls = extractedQrUrls;
         parsedQr = null;
       } else {
         parsedQr = candidateQr;
+        if (extractedQrUrls.length > 0) {
+          qrUrls = extractedQrUrls;
+        }
       }
     }
   }
