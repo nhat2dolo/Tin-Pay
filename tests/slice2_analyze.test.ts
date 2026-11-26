@@ -3,11 +3,19 @@ import { POST as analyzePost } from "@/app/api/analyze/route";
 import { POST as escalatePost } from "@/app/api/cases/[id]/escalate/route";
 import {
   ImagePreparationError,
+  MAX_IMAGE_HEIGHT,
+  MAX_IMAGE_WIDTH,
   MAX_ORIGINAL_IMAGE_BYTES,
+  PASSTHROUGH_IMAGE_BYTES,
   prepareQrAndCompressedImage,
 } from "@/lib/client/qr-and-image";
+import { parseVietQrClientPreview } from "@/lib/client/qr-preview";
 import { DEMO_SCENARIOS } from "@/lib/client/demo-scenarios";
-import { getGeminiResponseJsonSchema } from "@/lib/core/gemini-analyzer";
+import {
+  FALLBACK_GEMINI_TIMEOUT_MS,
+  getGeminiResponseJsonSchema,
+  PRIMARY_GEMINI_TIMEOUT_MS,
+} from "@/lib/core/gemini-analyzer";
 import { computeIocKey } from "@/lib/core/prompt-guard";
 import { resetRateLimitStore } from "@/lib/core/rate-limit";
 import {
@@ -84,7 +92,11 @@ function makeGeminiResponse(overrides: Record<string, unknown> = {}) {
         "Đối tượng giả danh giao hàng và tạo áp lực chuyển tiền trong 15 phút.",
       explanationEn:
         "Impersonates a courier and creates a 15-minute urgency trap.",
-      manipulationTactics: ["URGENCY_PRESSURE", "FAKE_MEMBERSHIP_FEE"],
+      manipulationTacticsVi: ["Tạo áp lực thời gian", "Thu phí hội viên giả"],
+      manipulationTacticsEn: ["Urgency pressure", "Fake membership fee"],
+      extractedRecipientName: null,
+      extractedChatSummaryVi: null,
+      extractedChatSummaryEn: null,
       scamCategory: "fake_shipper_fee",
       reverseQuestionsVi: [
         "Đã kiểm tra đơn hàng trong app Shopee/Tiki chính thức chưa?",
@@ -157,13 +169,23 @@ describe("Slice 2 — Amount Mismatch & Zod v4 Gemini JSON Schema", () => {
   });
 
   it("produces Gemini-compatible JSON Schema from Zod v4 without $schema or items:false", () => {
+    expect(PRIMARY_GEMINI_TIMEOUT_MS).toBe(8_500);
+    expect(FALLBACK_GEMINI_TIMEOUT_MS).toBe(8_000);
     const schema = getGeminiResponseJsonSchema();
     const serialized = JSON.stringify(schema);
     expect("$schema" in schema).toBe(false);
     expect(serialized).not.toContain('"items":false');
-    const props = schema.properties as Record<string, { minItems?: number; maxItems?: number }>;
+    const props = schema.properties as Record<
+      string,
+      { minItems?: number; maxItems?: number }
+    >;
     expect(props.reverseQuestionsVi?.minItems).toBe(3);
     expect(props.reverseQuestionsVi?.maxItems).toBe(3);
+    expect(props.manipulationTacticsVi).toBeDefined();
+    expect(props.manipulationTacticsEn).toBeDefined();
+    expect(props.extractedRecipientName).toBeDefined();
+    expect(props.extractedChatSummaryVi).toBeDefined();
+    expect(props.extractedChatSummaryEn).toBeDefined();
   });
 });
 
@@ -494,10 +516,12 @@ describe("Slice 2 — POST /api/analyze Circuit Breaker, Safety & Validation", (
       amountVnd: 5_000_000,
     });
 
-    // Adversarial mock: Gemini attempts to echo raw PII back into explanation & questions
+    // Adversarial mock: Gemini attempts to echo raw PII back into explanation, OCR fields & questions
     mockGenerateContent.mockResolvedValueOnce(
       makeGeminiResponse({
         explanationVi: `Chuyển tới ${rawAccount} SĐT ${rawPhone} CCCD ${rawCccd}`,
+        extractedRecipientName: `NGUYEN VAN A ${rawPhone}`,
+        extractedChatSummaryVi: `Nhắn gửi gấp ${rawAccount} SĐT ${rawPhone}`,
         reverseQuestionsVi: [
           `Gọi lại ${rawPhone}?`,
           "Kiểm tra STK chưa?",
@@ -725,5 +749,167 @@ describe("Slice 2 — DB Queries, Demo Scenarios & Client Image Guards", () => {
     await expect(prepareQrAndCompressedImage(hugeFile)).rejects.toMatchObject({
       code: "FILE_TOO_LARGE_15MB",
     });
+  });
+});
+
+describe("Slice 2.5 — Score<->Verdict Sync, Timeout, OCR & Local QR Preview", () => {
+  it("synchronizes mismatched AI riskScore and verdict cleanly without weakening Tier 1", async () => {
+    mockGenerateContent.mockResolvedValueOnce(
+      makeGeminiResponse({
+        riskScore: 20,
+        verdict: "COOLING_OFF",
+      })
+    );
+
+    const req1 = new Request("http://localhost/api/analyze", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-real-ip": "203.0.113.30" },
+      body: JSON.stringify({ text: "Tra tien com trua" }),
+    });
+    const res1 = (await (await analyzePost(req1)).json()) as {
+      riskScore: number;
+      verdict: string;
+    };
+    expect(res1.verdict).toBe("COOLING_OFF");
+    expect(res1.riskScore).toBe(55);
+
+    mockGenerateContent.mockResolvedValueOnce(
+      makeGeminiResponse({
+        riskScore: 86,
+        verdict: "WARN",
+      })
+    );
+
+    const req2 = new Request("http://localhost/api/analyze", {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-real-ip": "203.0.113.31" },
+      body: JSON.stringify({ text: "Tra tien com trua" }),
+    });
+    const res2 = (await (await analyzePost(req2)).json()) as {
+      riskScore: number;
+      verdict: string;
+    };
+    expect(res2.verdict).toBe("BLOCK");
+    expect(res2.riskScore).toBe(86);
+  });
+
+  it("distinguishes fallback_timeout when fallback stage aborts and masks OCR summary into scan_cases", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const abortErr = Object.assign(new Error("Aborted"), { name: "AbortError" });
+    mockGenerateContent
+      .mockRejectedValueOnce(new Error("503 Service Unavailable"))
+      .mockRejectedValueOnce(abortErr);
+
+    const timeoutRes = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.32" },
+        body: JSON.stringify({ text: "Chuyen tien" }),
+      })
+    );
+    const timeoutBody = (await timeoutRes.json()) as {
+      fallbackReason: string;
+      tierUsed: string;
+    };
+    expect(timeoutRes.status).toBe(200);
+    expect(timeoutBody.tierUsed).toBe("tier1_fallback");
+    expect(timeoutBody.fallbackReason).toBe("fallback_timeout");
+    expect(warnSpy).toHaveBeenCalledWith(
+      "[tinpay:gemini]",
+      expect.objectContaining({ stage: "fallback", reason: "fallback_timeout" })
+    );
+
+    // Image + VietQR scan with OCR chat context must store masked [OCR] summary instead of [VIETQR_SCAN]
+    const cleanQr = buildVietQrPayload({
+      bin: "970436",
+      accountNumber: "0011004567890",
+      amountVnd: 50_000,
+    });
+    mockGenerateContent.mockResolvedValueOnce(
+      makeGeminiResponse({
+        riskScore: 8,
+        verdict: "ALLOW",
+        scamCategory: "none",
+        manipulationTacticsVi: [],
+        manipulationTacticsEn: [],
+        extractedRecipientName: "TRAN MINH 0912345678",
+        extractedChatSummaryVi: "Hoi xin QR de tra tien ca phe 0912345678",
+        extractedChatSummaryEn: "Friendly request for coffee VietQR payment",
+      })
+    );
+
+    const ocrRes = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-real-ip": "203.0.113.33" },
+        body: JSON.stringify({
+          rawQrPayload: cleanQr,
+          imageBase64: VALID_PNG_BASE64,
+          imageMimeType: "image/png",
+          locale: "vi",
+        }),
+      })
+    );
+    const rawText = await ocrRes.text();
+    const ocrBody = JSON.parse(rawText) as {
+      verdict: string;
+      riskScore: number;
+      maskedInputSummary: string;
+      extractedRecipientName: string | null;
+      manipulationTacticsVi: string[];
+      manipulationTacticsEn: string[];
+    };
+
+    expect(ocrRes.status).toBe(200);
+    expect(ocrBody.verdict).toBe("ALLOW");
+    expect(ocrBody.riskScore).toBe(8);
+    expect(ocrBody.maskedInputSummary).toMatch(/^\[OCR\]/);
+    expect(ocrBody.maskedInputSummary).not.toContain("0912345678");
+    expect(ocrBody.extractedRecipientName).toContain("091****678");
+    expect(ocrBody.manipulationTacticsVi).toEqual([]);
+    expect(ocrBody.manipulationTacticsEn).toEqual([]);
+    expect(rawText).not.toContain("0912345678");
+    expect(rawText).not.toContain("0011004567890");
+  });
+
+  it("parses full local VietQR details in browser preview module without Server Buffer and enforces 1024x1280 image caps", () => {
+    expect(MAX_IMAGE_WIDTH).toBe(1024);
+    expect(MAX_IMAGE_HEIGHT).toBe(1280);
+    expect(PASSTHROUGH_IMAGE_BYTES).toBe(350 * 1024);
+
+    const qrAccount = buildVietQrPayload({
+      bin: "970436",
+      accountNumber: "0011004567890",
+      serviceCode: "QRIBFTTA",
+      amountVnd: 120_000,
+      merchantName: "NGUYEN VAN AN",
+      purpose: "An trua",
+    });
+    const parsedAccount = parseVietQrClientPreview(qrAccount);
+    expect(parsedAccount).toMatchObject({
+      isValid: true,
+      bankBin: "970436",
+      bankShortName: "VCB",
+      bankName: "Vietcombank",
+      serviceCode: "QRIBFTTA",
+      transferType: "bank_account",
+      accountNumber: "0011004567890",
+      accountMasked: "****7890",
+      merchantName: "NGUYEN VAN AN",
+      amountVnd: 120_000,
+      purpose: "An trua",
+    });
+
+    const qrCard = buildVietQrPayload({
+      bin: "970422",
+      accountNumber: "9704229211223344",
+      serviceCode: "QRIBFTTC",
+    });
+    const parsedCard = parseVietQrClientPreview(qrCard);
+    expect(parsedCard?.transferType).toBe("bank_card");
+    expect(parsedCard?.merchantName).toBeNull();
+
+    expect(parseVietQrClientPreview("https://vneid-capnhat.top/app.apk")).toBeNull();
+    expect(parseVietQrClientPreview(`${qrAccount.slice(0, -4)}0000`)).toBeNull();
   });
 });

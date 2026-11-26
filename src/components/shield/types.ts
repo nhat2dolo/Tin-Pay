@@ -1,4 +1,8 @@
-import type { AnalysisTierUsed, FallbackReason, MergedEvidenceBundle } from "@/lib/core/gemini-analyzer";
+import type {
+  AnalysisTierUsed,
+  FallbackReason,
+  MergedEvidenceBundle,
+} from "@/lib/core/gemini-analyzer";
 import type { ExtractedIoc } from "@/lib/core/rule-engine";
 import type { CaseStatus, FallbackMode, VerdictLevel } from "@/lib/db/schema";
 
@@ -18,6 +22,11 @@ export interface AnalyzeApiResponse {
   explanationVi: string;
   explanationEn: string;
   manipulationTactics: string[];
+  manipulationTacticsVi: string[];
+  manipulationTacticsEn: string[];
+  extractedRecipientName: string | null;
+  extractedChatSummaryVi: string | null;
+  extractedChatSummaryEn: string | null;
   reverseQuestions: [string, string, string];
   matchedRuleIds: string[];
   iocs: ExtractedIoc[];
@@ -42,5 +51,5 @@ export interface LocalImageState {
   height: number;
   qrDecodedFromOriginal: boolean;
   imageBase64: string;
-  imageMimeType: "image/jpeg";
+  imageMimeType: "image/jpeg" | "image/png" | "image/webp";
 }

@@ -7,6 +7,7 @@ import {
   Clock,
   Cpu,
   Download,
+  FileText,
   Flag,
   HelpCircle,
   Loader2,
@@ -66,6 +67,14 @@ export function VerdictPanel({
   const VerdictIcon = verdictStyle.icon;
   const localizedExplanation =
     locale === "en" ? result.explanationEn : result.explanationVi;
+  const localizedTactics =
+    locale === "en"
+      ? (result.manipulationTacticsEn ?? result.manipulationTactics)
+      : (result.manipulationTacticsVi ?? result.manipulationTactics);
+  const localizedOcrSummary =
+    locale === "en"
+      ? result.extractedChatSummaryEn
+      : result.extractedChatSummaryVi;
   const localizedQuestions =
     locale === "en"
       ? result.evidenceBundle.reverseQuestions.en
@@ -130,7 +139,12 @@ export function VerdictPanel({
       maskedInputSummary: result.maskedInputSummary,
       explanationVi: result.explanationVi,
       explanationEn: result.explanationEn,
-      manipulationTactics: result.manipulationTactics,
+      manipulationTactics: localizedTactics,
+      manipulationTacticsVi: result.manipulationTacticsVi,
+      manipulationTacticsEn: result.manipulationTacticsEn,
+      extractedRecipientName: result.extractedRecipientName,
+      extractedChatSummaryVi: result.extractedChatSummaryVi,
+      extractedChatSummaryEn: result.extractedChatSummaryEn,
       reverseQuestions: result.evidenceBundle.reverseQuestions,
       iocs: result.iocs,
       evidenceBundle: result.evidenceBundle,
@@ -175,13 +189,13 @@ export function VerdictPanel({
           </p>
         </div>
 
-        {result.manipulationTactics.length > 0 && (
+        {localizedTactics.length > 0 && (
           <div className="mt-4">
             <h3 className="text-xs font-bold uppercase tracking-wide opacity-80">
               {t.shield.tacticsHeading}
             </h3>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {result.manipulationTactics.map((tactic) => (
+              {localizedTactics.map((tactic) => (
                 <span
                   key={tactic}
                   className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-800 ring-1 ring-slate-200"
@@ -193,6 +207,30 @@ export function VerdictPanel({
           </div>
         )}
       </section>
+
+      {(localizedOcrSummary || result.extractedRecipientName) && (
+        <section className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-sky-950 sm:p-5">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-sky-900">
+            <FileText className="h-4 w-4 text-sky-700" aria-hidden="true" />
+            <span>{t.shield.ocrContextHeading}</span>
+          </div>
+          {localizedOcrSummary && (
+            <p className="mt-2 text-sm leading-6 text-slate-800">
+              {localizedOcrSummary}
+            </p>
+          )}
+          {result.extractedRecipientName && (
+            <p className="mt-1.5 text-xs text-slate-700">
+              <span className="font-semibold text-slate-900">
+                {t.shield.ocrRecipientLabel}:{" "}
+              </span>
+              <span className="font-bold text-slate-900">
+                {result.extractedRecipientName}
+              </span>
+            </p>
+          )}
+        </section>
+      )}
 
       {/* 3 Reverse-Verification Questions */}
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6">
@@ -337,7 +375,11 @@ export function VerdictPanel({
                   : "border-rose-200 bg-rose-50 text-rose-900"
             }`}
           >
-            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {escalateFeedback.kind === "ok" ? (
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+            ) : (
+              <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+            )}
             <span>{escalateFeedback.text}</span>
           </div>
         )}

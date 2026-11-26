@@ -5,15 +5,19 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  Eye,
+  EyeOff,
   Lock,
   ShieldAlert,
   ShieldCheck,
 } from "lucide-react";
+import { parseVietQrClientPreview } from "@/lib/client/qr-preview";
 import { useLocale } from "@/lib/i18n/locale-store";
 import type { AnalyzeApiResponse } from "@/components/shield/types";
 
 interface SafeCheckoutSandboxProps {
   result: AnalyzeApiResponse;
+  rawQrPayload: string;
   checkoutAmountVnd: number | null;
   allQuestionsChecked: boolean;
 }
@@ -27,6 +31,7 @@ function formatVnd(amount: number | null): string {
 
 export function SafeCheckoutSandbox({
   result,
+  rawQrPayload,
   checkoutAmountVnd,
   allQuestionsChecked,
 }: SafeCheckoutSandboxProps) {
@@ -36,6 +41,7 @@ export function SafeCheckoutSandbox({
   );
   const [warnConfirmed, setWarnConfirmed] = useState(false);
   const [simulatedDone, setSimulatedDone] = useState(false);
+  const [showFullAccount, setShowFullAccount] = useState(false);
 
   useEffect(() => {
     if (result.verdict !== "COOLING_OFF") {
@@ -52,7 +58,41 @@ export function SafeCheckoutSandbox({
   }, [result.verdict]);
 
   const qr = result.evidenceBundle.vietqr;
-  const qrAmount = qr?.amountVnd ?? null;
+  const qrPreview = parseVietQrClientPreview(rawQrPayload);
+  const hasValidQr = Boolean(qrPreview?.isValid || qr?.isValid);
+
+  const bankShortName = qrPreview?.bankShortName ?? qr?.bankShortName ?? null;
+  const bankName = qrPreview?.bankName ?? qr?.bankName ?? null;
+  const bankBin = qrPreview?.bankBin ?? qr?.bankBin ?? null;
+  const bankDisplay = bankName
+    ? bankShortName
+      ? `${bankShortName} · ${bankName}`
+      : bankName
+    : bankBin ?? "—";
+
+  const serviceCode = qrPreview?.serviceCode ?? qr?.serviceCode ?? null;
+  const serviceDisplay =
+    serviceCode === "QRIBFTTC"
+      ? t.shield.checkoutServiceCard
+      : serviceCode === "QRIBFTTA"
+        ? t.shield.checkoutServiceAccount
+        : serviceCode ?? "—";
+
+  const fullAccountNumber = qrPreview?.accountNumber ?? null;
+  const maskedAccountDisplay =
+    qrPreview?.accountMasked ?? qr?.accountDisplayMasked ?? "—";
+  const displayedAccount =
+    showFullAccount && fullAccountNumber
+      ? fullAccountNumber
+      : maskedAccountDisplay;
+
+  const resolvedRecipientName =
+    qrPreview?.merchantName ??
+    qr?.merchantName ??
+    result.extractedRecipientName ??
+    null;
+
+  const qrAmount = qrPreview?.amountVnd ?? qr?.amountVnd ?? null;
   const hasMismatch = Boolean(
     qr?.warnings.includes("AMOUNT_MISMATCH_QR_VS_CHECKOUT")
   );
@@ -88,23 +128,104 @@ export function SafeCheckoutSandbox({
       </div>
 
       <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
-        <div>
-          <span className="block text-xs font-medium text-slate-500">
-            {t.shield.checkoutRecipientLabel}
-          </span>
-          <span className="mt-0.5 block font-bold text-slate-900">
-            {qr?.accountDisplayMasked ?? t.shield.checkoutUnknownRecipient}
-          </span>
-        </div>
+        {hasValidQr ? (
+          <>
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                {t.shield.checkoutBankLabel}
+              </span>
+              <span className="mt-0.5 block font-bold text-slate-900">
+                {bankDisplay}
+              </span>
+            </div>
 
-        <div>
-          <span className="block text-xs font-medium text-slate-500">
-            {t.shield.checkoutAmountLabel}
-          </span>
-          <span className="mt-0.5 block font-bold text-slate-900">
-            {formatVnd(effectiveDisplayAmount)}
-          </span>
-        </div>
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                {t.shield.checkoutServiceLabel}
+              </span>
+              <span className="mt-0.5 block font-semibold text-slate-800">
+                {serviceDisplay}
+              </span>
+            </div>
+
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                {t.shield.checkoutAccountLabel}
+              </span>
+              <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                <span className="font-mono font-bold text-slate-900">
+                  {displayedAccount}
+                </span>
+                {fullAccountNumber && (
+                  <button
+                    type="button"
+                    aria-pressed={showFullAccount}
+                    onClick={() => setShowFullAccount((prev) => !prev)}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                  >
+                    {showFullAccount ? (
+                      <>
+                        <EyeOff className="h-3 w-3" aria-hidden="true" />
+                        <span>{t.shield.checkoutHideAccount}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3 w-3" aria-hidden="true" />
+                        <span>{t.shield.checkoutShowAccount}</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                {t.shield.checkoutAmountLabel}
+              </span>
+              <span className="mt-0.5 block font-bold text-slate-900">
+                {formatVnd(effectiveDisplayAmount)}
+              </span>
+            </div>
+
+            <div className="sm:col-span-2">
+              <span className="block text-xs font-medium text-slate-500">
+                {t.shield.checkoutRecipientNameLabel}
+              </span>
+              {resolvedRecipientName ? (
+                <span className="mt-0.5 block font-bold text-slate-900">
+                  {resolvedRecipientName}
+                </span>
+              ) : (
+                <span className="mt-0.5 block text-xs leading-5 text-slate-600">
+                  {t.shield.checkoutNameMissingNote}
+                </span>
+              )}
+            </div>
+          </>
+        ) : (
+          <>
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                {t.shield.checkoutRecipientLabel}
+              </span>
+              <span className="mt-0.5 block font-bold text-slate-900">
+                {result.extractedRecipientName ??
+                  qr?.accountDisplayMasked ??
+                  t.shield.checkoutUnknownRecipient}
+              </span>
+            </div>
+
+            <div>
+              <span className="block text-xs font-medium text-slate-500">
+                {t.shield.checkoutAmountLabel}
+              </span>
+              <span className="mt-0.5 block font-bold text-slate-900">
+                {formatVnd(effectiveDisplayAmount)}
+              </span>
+            </div>
+          </>
+        )}
 
         {qrAmount !== null && (
           <div className="sm:col-span-2">

@@ -75,6 +75,9 @@ export interface Dictionary {
     scanningButton: string;
     resetButton: string;
     emptyInputError: string;
+    rateLimitError: string;
+    imageTooLargeServerError: string;
+    badRequestError: string;
     networkError: string;
     imageErrors: {
       UNSUPPORTED_IMAGE_TYPE: string;
@@ -93,6 +96,8 @@ export interface Dictionary {
       BLOCK: string;
     };
     riskScoreLabel: string;
+    ocrContextHeading: string;
+    ocrRecipientLabel: string;
     explanationHeading: string;
     tacticsHeading: string;
     questionsHeading: string;
@@ -121,6 +126,15 @@ export interface Dictionary {
     checkoutSubheading: string;
     checkoutRecipientLabel: string;
     checkoutUnknownRecipient: string;
+    checkoutBankLabel: string;
+    checkoutServiceLabel: string;
+    checkoutServiceAccount: string;
+    checkoutServiceCard: string;
+    checkoutAccountLabel: string;
+    checkoutRecipientNameLabel: string;
+    checkoutShowAccount: string;
+    checkoutHideAccount: string;
+    checkoutNameMissingNote: string;
     checkoutAmountLabel: string;
     checkoutQrAmountLabel: string;
     checkoutMismatchAlert: string;
@@ -197,7 +211,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Client zxing-wasm đọc QR nguyên bản trước khi nén ảnh < 600KB; server kiểm chứng TLV Tag 38 + CRC-16/CCITT-FALSE, URL tĩnh Zero-SSRF, XML Prompt-Injection Guard và truy vấn thẳng Active Rules từ Postgres.",
       tier2Title: "Tầng 2 Gemini Multimodal + Circuit Breaker",
       tier2Body:
-        "Phân tích ảnh chụp/tin nhắn với AbortController timeout (7s Primary -> 4s Fallback -> Tier 1). Luôn trả HTTP 200 kể cả khi quá tải hoặc thiếu API key.",
+        "Phân tích ảnh chụp/tin nhắn với AbortController timeout (8.5s Primary -> 8s Fallback -> Tier 1). Luôn trả HTTP 200 kể cả khi quá tải hoặc thiếu API key.",
       verdictsHeading: "4 mức cảnh báo & hành động ngược",
       verdicts: {
         allowLabel: "ALLOW · An toàn",
@@ -236,7 +250,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       compressedBadge: "Dung lượng sau nén",
       rawQrLabel: "Chuỗi VietQR EMVCo (tự điền từ ảnh hoặc dán thủ công)",
       rawQrPlaceholder: "00020101021238...6304XXXX",
-      chatTextLabel: "Nội dung tin nhắn / cuộc gọi / mô tả tình huống",
+      chatTextLabel:
+        "Nội dung tin nhắn / cuộc gọi (không bắt buộc nếu ảnh đã có nội dung chat)",
       chatTextPlaceholder:
         "Ví dụ: Shipper báo chuyển nhầm thẻ hội viên, yêu cầu chuyển 1.500.000 trong 15 phút để hủy...",
       urlLabel: "Đường link đáng ngờ đính kèm (mỗi link 1 dòng hoặc cách nhau dấu phẩy)",
@@ -248,6 +263,12 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       resetButton: "Làm mới",
       emptyInputError:
         "Vui lòng tải ảnh chụp, dán tin nhắn, nhập link hoặc chuỗi VietQR để kiểm tra.",
+      rateLimitError:
+        "Bạn đang quét quá nhanh (giới hạn 15 lần/phút). Vui lòng thử lại sau {seconds} giây.",
+      imageTooLargeServerError:
+        "Ảnh gửi lên vượt giới hạn xử lý của máy chủ. Vui lòng chọn ảnh gọn hơn (< 600KB).",
+      badRequestError:
+        "Dữ liệu đầu vào chưa hợp lệ hoặc thiếu ảnh/nội dung quét. Vui lòng kiểm tra lại.",
       networkError: "Không thể kết nối máy chủ phân tích. Vui lòng thử lại.",
       imageErrors: {
         UNSUPPORTED_IMAGE_TYPE: "Chỉ hỗ trợ định dạng ảnh JPEG, PNG hoặc WebP.",
@@ -268,6 +289,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         BLOCK: "CHẶN KHẨN CẤP · Nguy cơ lừa đảo rất cao",
       },
       riskScoreLabel: "Điểm rủi ro",
+      ocrContextHeading: "Ngữ cảnh AI đọc từ ảnh chụp (đã che PII)",
+      ocrRecipientLabel: "Tên người nhận đọc được từ ảnh",
       explanationHeading: "Giải thích dễ hiểu cho người chuyển tiền",
       tacticsHeading: "Dấu hiệu kỹ thuật & thủ đoạn phát hiện",
       questionsHeading: "3 câu hỏi xác minh ngược (hãy tự hỏi trước khi chuyển)",
@@ -299,6 +322,16 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Can thiệp trực tiếp tại bước cuối trước khi người dùng nhập PIN chuyển tiền.",
       checkoutRecipientLabel: "Tài khoản nhận giải mã từ VietQR",
       checkoutUnknownRecipient: "Chưa có dữ liệu VietQR hợp lệ",
+      checkoutBankLabel: "Ngân hàng nhận",
+      checkoutServiceLabel: "Hình thức chuyển (NAPAS)",
+      checkoutServiceAccount: "Chuyển nhanh đến Tài khoản (QRIBFTTA)",
+      checkoutServiceCard: "Chuyển nhanh đến Số thẻ (QRIBFTTC)",
+      checkoutAccountLabel: "Số tài khoản / thẻ (hiển thị cục bộ)",
+      checkoutRecipientNameLabel: "Tên chủ tài khoản / đơn vị",
+      checkoutShowAccount: "Hiện số",
+      checkoutHideAccount: "Ẩn số",
+      checkoutNameMissingNote:
+        "Mã VietQR cá nhân không nhúng Tag 59 tên người nhận — app ngân hàng sẽ tự tra cứu NAPAS khi quét.",
       checkoutAmountLabel: "Số tiền Checkout",
       checkoutQrAmountLabel: "Số tiền gài trong mã QR (Tag 54)",
       checkoutMismatchAlert:
@@ -385,7 +418,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Client-side zxing-wasm decodes original QR before < 600KB compression; server re-verifies TLV Tag 38 + CRC-16/CCITT-FALSE, static Zero-SSRF URL signals, XML Prompt-Injection Guard, and live Postgres active rules.",
       tier2Title: "Tier 2 Gemini Multimodal + Circuit Breaker",
       tier2Body:
-        "Analyzes screenshots and text with bounded AbortController timeouts (7s primary -> 4s fallback -> Tier 1). Always returns HTTP 200 even during outages or missing API keys.",
+        "Analyzes screenshots and text with bounded AbortController timeouts (8.5s primary -> 8s fallback -> Tier 1). Always returns HTTP 200 even during outages or missing API keys.",
       verdictsHeading: "4 risk verdicts & reverse verification",
       verdicts: {
         allowLabel: "ALLOW · Safe",
@@ -424,7 +457,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       compressedBadge: "Compressed size",
       rawQrLabel: "Raw VietQR EMVCo Payload (auto-filled or pasted)",
       rawQrPlaceholder: "00020101021238...6304XXXX",
-      chatTextLabel: "Chat message / call transcript / scenario context",
+      chatTextLabel:
+        "Chat message / call transcript (optional if already shown in screenshot)",
       chatTextPlaceholder:
         "Example: Shipper claims mistaken membership transfer and asks for 1,500,000 VND within 15 minutes...",
       urlLabel: "Attached suspicious links (comma or newline separated)",
@@ -436,6 +470,12 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       resetButton: "Reset",
       emptyInputError:
         "Please upload an image, paste a message, enter a URL, or provide a VietQR payload.",
+      rateLimitError:
+        "Too many scan requests (15/min limit). Please retry in {seconds} seconds.",
+      imageTooLargeServerError:
+        "Uploaded image exceeds server payload limit. Please use a smaller screenshot (< 600KB).",
+      badRequestError:
+        "Invalid scan request payload or missing image/text evidence. Please check and retry.",
       networkError: "Unable to reach the analysis endpoint. Please retry.",
       imageErrors: {
         UNSUPPORTED_IMAGE_TYPE: "Only JPEG, PNG, and WebP images are supported.",
@@ -456,6 +496,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         BLOCK: "BLOCK · Stop Transfer Immediately",
       },
       riskScoreLabel: "Risk Score",
+      ocrContextHeading: "AI OCR context from screenshot (PII-masked)",
+      ocrRecipientLabel: "Recipient name read from image",
       explanationHeading: "Plain-language explanation",
       tacticsHeading: "Technical & manipulation signals",
       questionsHeading: "3 Reverse-Verification Questions",
@@ -487,6 +529,16 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Intervenes right before transfer confirmation inside the payment flow.",
       checkoutRecipientLabel: "Decoded VietQR Recipient",
       checkoutUnknownRecipient: "No valid VietQR recipient decoded",
+      checkoutBankLabel: "Recipient bank",
+      checkoutServiceLabel: "Transfer rail (NAPAS)",
+      checkoutServiceAccount: "Fast Transfer to Account (QRIBFTTA)",
+      checkoutServiceCard: "Fast Transfer to Card (QRIBFTTC)",
+      checkoutAccountLabel: "Account / Card number (local preview only)",
+      checkoutRecipientNameLabel: "Account holder / merchant name",
+      checkoutShowAccount: "Show",
+      checkoutHideAccount: "Hide",
+      checkoutNameMissingNote:
+        "Personal VietQR codes omit Tag 59 holder name — your banking app resolves it live via NAPAS.",
       checkoutAmountLabel: "Checkout Amount",
       checkoutQrAmountLabel: "Embedded QR Amount (Tag 54)",
       checkoutMismatchAlert:

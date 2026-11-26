@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { analyzeWithGeminiCircuitBreaker } from "@/lib/core/gemini-analyzer";
+import { maskPiiText } from "@/lib/core/prompt-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
 import {
   evaluateTier1Scan,
@@ -205,12 +206,18 @@ export async function POST(request: Request) {
     locale: input.locale,
   });
 
-  const maskedInputSummary =
-    tier1.maskedInputSummary.trim().length > 0
-      ? tier1.maskedInputSummary
-      : validatedImage
-        ? "[IMAGE_CONTEXT_SCAN]"
-        : "[VIETQR_SCAN]";
+  const ocrSummaryVi = merged.extractedChatSummaryVi?.trim() ?? "";
+  const hasRealTier1Summary =
+    tier1.maskedInputSummary.trim().length > 0 &&
+    tier1.maskedInputSummary !== "[VIETQR_SCAN]";
+
+  const maskedInputSummary = hasRealTier1Summary
+    ? tier1.maskedInputSummary
+    : validatedImage
+      ? ocrSummaryVi
+        ? maskPiiText(`[OCR] ${ocrSummaryVi}`)
+        : "[IMAGE_CONTEXT_SCAN]"
+      : "[VIETQR_SCAN]";
 
   let caseId: string | null = null;
   let persisted = false;
@@ -254,6 +261,11 @@ export async function POST(request: Request) {
       explanationVi: merged.explanationVi,
       explanationEn: merged.explanationEn,
       manipulationTactics: merged.manipulationTactics,
+      manipulationTacticsVi: merged.manipulationTacticsVi,
+      manipulationTacticsEn: merged.manipulationTacticsEn,
+      extractedRecipientName: merged.extractedRecipientName,
+      extractedChatSummaryVi: merged.extractedChatSummaryVi,
+      extractedChatSummaryEn: merged.extractedChatSummaryEn,
       reverseQuestions: merged.reverseQuestions,
       matchedRuleIds: tier1.matchedRuleIds,
       iocs: merged.iocs,

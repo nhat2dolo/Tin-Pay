@@ -1,21 +1,21 @@
 # SESSION HANDOFF — Tin Pay (MoMo Tech Contest 2026)
 
-- **Session Date:** `2026-11-25`
+- **Session Date:** `2026-11-26`
 - **Workspace:** `C:\Users\NC\Projects\momo-tech-2026`
-- **Completed (Slice 2 — DB Queries + Gemini Circuit Breaker HTTP 200 + Self-Hosted `zxing-wasm` + Surface 1 Shield):**
-  - Copied self-hosted `public/wasm/zxing_reader.wasm` and implemented `src/lib/client/qr-and-image.ts` (15MB original cap, QR-first decode before `<=1280x1920` `<600KB` JPEG canvas compression) + 5 VN `DEMO_SCENARIOS` (Demo #2 uses fresh Zero-Day Mule `889900776655` scoring `COOLING_OFF` for Slice 3 live-loop).
-  - Implemented `src/lib/db/queries.ts` (`AppDb` without `.transaction()`, zero RAM cache for `getActiveFraudRules()`), `src/lib/core/rate-limit.ts` (`15 req/min/IP`), `src/lib/core/gemini-analyzer.ts` (`@google/genai` + Zod v4 `z.toJSONSchema()`, 3-tier Circuit Breaker `7s -> 4s -> Tier 1 HTTP 200`, Quota Saver short-circuit, Monotonic Safety Floor, Zero-Leak `fallbackReason`), and `AMOUNT_MISMATCH_QR_VS_CHECKOUT` in `src/lib/core/rule-engine.ts`.
-  - Built `POST /api/analyze` (`maxDuration = 60`, `413` >850KB base64, MIME-to-magic-bytes check, `"[IMAGE_CONTEXT_SCAN]"` fallback, DB-error resilient `HTTP 200`) and `POST /api/cases/[id]/escalate` (`429`, UUID `400`, `404`, `409` if `resolved`, `200` `escalated`).
-  - Built Clean Light Fintech Surface 1 UI (`src/components/home-shell.tsx`, `src/components/shield/*`) and full `VI | EN` parity in `src/lib/i18n/dictionaries.ts`.
-- **Verification (`2026-11-25`, Windows `.cmd`):**
+- **Completed (Slice 2.5 — Quishing URL-QR, Gemini OCR & Timeout Calibration, Local QR Preview, No-Bloat Image Cap):**
+  - `src/lib/core/rule-engine.ts` & `src/lib/db/schema.ts`: Added pre-summary URL-QR detection for non-VietQR payloads (e.g., `.apk` and bare domains without bogus `+45 INVALID_CRC` penalty, keeping official bank URLs `ALLOW (0)` and benign external URLs `+15 NON_VIETQR_URL_PAYLOAD`), Tag 62.08 `purpose` URL forensics, QR prompt-injection scanning across `purpose` and non-VietQR payloads, and optional `merchantName` in `EvidenceVietQrJson` (`maskPiiText()`-sanitized). Zero SQL/migration changes; `/workspace` untouched.
+  - `src/lib/core/gemini-analyzer.ts` & `src/app/api/analyze/route.ts`: Tuned circuit breaker timeouts (`8,500ms` primary -> `8,000ms` fallback -> Tier 1 HTTP 200) with explicit `fallback_timeout` classification; calibrated `SYSTEM_INSTRUCTION` against clean-case false positives; added strict `riskScore <-> verdict` mathematical sync + Monotonic Safety Floor; split `manipulationTacticsVi` / `manipulationTacticsEn`; added `maskPiiText()`-checked OCR fields (`extractedRecipientName`, `extractedChatSummaryVi`, `extractedChatSummaryEn`) and `[OCR]` summary persistence for image scans.
+  - `src/lib/client/qr-and-image.ts` & `src/lib/client/qr-preview.ts`: Reduced image bounding cap to `1024x1280` with `<= 350KB` passthrough / no-bloat original-MIME retention under `600KB`; added pure-browser `parseVietQrClientPreview()` using `new TextEncoder()` (no Node `Buffer`) for local `SafeCheckoutSandbox` Bank / `QRIBFTTA` / `QRIBFTTC` / Show-Hide account / Tag 59 -> OCR -> NAPAS preview while keeping Postgres/Gemini/Dossier 100% PII-masked.
+  - `src/components/home-shell.tsx`, `src/components/shield/*`, `src/lib/i18n/dictionaries.ts`: Distinguished HTTP `429` (`Retry-After`), `413`, and `400` client errors; marked chat input optional when screenshot contains chat; added OCR context card and localized tactics in `VerdictPanel` with `AlertTriangle` on escalate warnings/errors; kept full `VI | EN` parity.
+- **Verification (`2026-11-26`, Windows `.cmd`):**
   - `npm.cmd run lint`: PASS (`0` errors, `0` warnings).
   - `npx.cmd tsc --noEmit`: PASS (`0` errors).
-  - `npm.cmd test`: PASS (**`63/63 PASS`**: `15/15` `tests/slice2_analyze.test.ts` + `37/37` `tests/slice1_core.test.ts` + `11/11` `tests/slice0_smoke.test.ts`, `992ms`).
-  - `npm.cmd run build`: PASS (`Next.js 16.4.6` Turbopack; `/`, `/workspace`, `/api/analyze`, `/api/cases/[id]/escalate`, `/api/health`).
-  - `gitleaks detect --source . -v` & `gitleaks dir` (`src`, `tests`, `drizzle`, `.env.example`, `public`): PASS (`0` leaks found).
+  - `npm.cmd test`: PASS (**`69/69 PASS`**: `40/40` `tests/slice1_core.test.ts` + `11/11` `tests/slice0_smoke.test.ts` + `18/18` `tests/slice2_analyze.test.ts`, `999ms`).
+  - `npm.cmd run build`: PASS (`Next.js 16.4.6` Turbopack; `/`, `/_not-found`, `ƒ /api/analyze`, `ƒ /api/cases/[id]/escalate`, `ƒ /api/health`, `/workspace`).
+  - `gitleaks detect --source . -v` (`6` commits) & `gitleaks dir` (`src`, `tests`, `drizzle`, `.env.example`, `public`): PASS (`no leaks found`).
 - **Ready-to-Run Commit Command for User before Slice 3:**
   ```powershell
-  git add -A; git status --short; git commit -m "feat(slice2): add Gemini circuit breaker, zxing-wasm client, and Surface 1 shield"
+  git add -A; git status --short; git commit -m "fix(slice2.5): harden Quishing URL-QR, Gemini OCR calibration, local QR preview, and image passthrough"
   ```
 - **First Command for Slice 3 Session inside `C:\Users\NC\Projects\momo-tech-2026`:**
   > Đọc `AGENTS.md`, `docs/CURRENT_STATE.md`, `docs/DECISIONS.md` và triển khai **Slice 3 (Surface 2 `/workspace` Fraud Ops: PII-Masked Case Queue polling `visibilityState`, `@xyflow/react` Fraud Entity Graph, AI Rule Proposal + Historical Backtest preview + Approve Live -> kiểm chứng vòng lặp Demo #2 `COOLING-OFF -> Escalate -> Approve -> BLOCK`)**; lưu ý trên Windows gọi `npm.cmd` và `npx.cmd`.

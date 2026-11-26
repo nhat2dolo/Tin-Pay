@@ -83,6 +83,7 @@ export interface EvidenceVietQrJson {
   bankBin: string | null;
   bankShortName: string | null;
   bankName: string | null;
+  merchantName?: string | null;
   accountDisplayMasked: string | null;
   accountKeyHmac: string | null;
   serviceCode: string | null;

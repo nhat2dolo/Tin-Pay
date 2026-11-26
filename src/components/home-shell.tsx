@@ -34,6 +34,7 @@ export function HomeShell() {
   const [isScanning, setIsScanning] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<AnalyzeApiResponse | null>(null);
+  const [scannedQrPayload, setScannedQrPayload] = useState("");
   const [scanSequence, setScanSequence] = useState(0);
   const [checkedQuestions, setCheckedQuestions] = useState<boolean[]>([
     false,
@@ -60,6 +61,7 @@ export function HomeShell() {
     setImageState(null);
     setFormError(null);
     setScanResult(null);
+    setScannedQrPayload("");
     setCheckedQuestions([false, false, false]);
   };
 
@@ -105,12 +107,28 @@ export function HomeShell() {
       });
 
       if (!response.ok) {
-        setFormError(t.shield.networkError);
+        if (response.status === 429) {
+          const retryAfterRaw = response.headers.get("retry-after");
+          const retrySeconds = Math.max(
+            1,
+            Number.parseInt(retryAfterRaw ?? "60", 10) || 60
+          );
+          setFormError(
+            t.shield.rateLimitError.replace("{seconds}", String(retrySeconds))
+          );
+        } else if (response.status === 413) {
+          setFormError(t.shield.imageTooLargeServerError);
+        } else if (response.status >= 400 && response.status < 500) {
+          setFormError(t.shield.badRequestError);
+        } else {
+          setFormError(t.shield.networkError);
+        }
         return;
       }
 
       const data = (await response.json()) as AnalyzeApiResponse;
       setScanResult(data);
+      setScannedQrPayload(rawQrPayload.trim());
       setScanSequence((seq) => seq + 1);
       setCheckedQuestions([false, false, false]);
     } catch {
@@ -217,6 +235,7 @@ export function HomeShell() {
               <SafeCheckoutSandbox
                 key={`checkout-${scanSequence}`}
                 result={scanResult}
+                rawQrPayload={scannedQrPayload}
                 checkoutAmountVnd={checkoutAmountVnd}
                 allQuestionsChecked={allQuestionsChecked}
               />

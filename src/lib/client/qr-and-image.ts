@@ -2,10 +2,16 @@
 
 export const MAX_ORIGINAL_IMAGE_BYTES = 15 * 1024 * 1024; // 15 MB
 export const MAX_COMPRESSED_IMAGE_BYTES = 600 * 1024; // 600 KB
-export const MAX_IMAGE_WIDTH = 1280;
-export const MAX_IMAGE_HEIGHT = 1920;
+export const PASSTHROUGH_IMAGE_BYTES = 350 * 1024; // 350 KB
+export const MAX_IMAGE_WIDTH = 1024;
+export const MAX_IMAGE_HEIGHT = 1280;
 
-const ALLOWED_IMAGE_MIME_TYPES = new Set([
+export type SupportedImageMimeType =
+  | "image/jpeg"
+  | "image/png"
+  | "image/webp";
+
+const ALLOWED_IMAGE_MIME_TYPES = new Set<string>([
   "image/jpeg",
   "image/png",
   "image/webp",
@@ -15,7 +21,7 @@ export interface PreparedImagePayload {
   rawQrPayload: string | null;
   qrDecodedFromOriginal: boolean;
   imageBase64: string;
-  imageMimeType: "image/jpeg";
+  imageMimeType: SupportedImageMimeType;
   originalBytes: number;
   compressedBytes: number;
   width: number;
@@ -110,7 +116,7 @@ function blobToBase64(blob: Blob): Promise<string> {
       reject(
         new ImagePreparationError(
           "IMAGE_DECODE_FAILED",
-          "Failed to serialize compressed image"
+          "Failed to serialize image payload"
         )
       );
     };
@@ -122,7 +128,8 @@ function blobToBase64(blob: Blob): Promise<string> {
  * Enforces ADR-002 Constraints #1 & #2:
  * 1) Validates <= 15MB and supported MIME type.
  * 2) Runs self-hosted `zxing-wasm` on the ORIGINAL uncompressed image first.
- * 3) Compresses via <canvas> respecting maxWidth <= 1280 and maxHeight <= 1920 to < 600KB JPEG.
+ * 3) Preserves original bytes & MIME if already <= 1024x1280 and <= 350KB,
+ *    or if JPEG re-encoding would bloat a <= 600KB file; otherwise scales inside 1024x1280 under 600KB.
  */
 export async function prepareQrAndCompressedImage(
   file: File
@@ -141,25 +148,43 @@ export async function prepareQrAndCompressedImage(
     );
   }
 
+  const originalMimeType = file.type as SupportedImageMimeType;
+
   // Step 1: Decode QR from original uncompressed image before canvas resizing
   const rawQrPayload = await decodeQrFromOriginalFile(file);
 
-  // Step 2: Compress proportionally inside 1280x1920 bounding box under 600KB
+  // Step 2: Check dimensions; passthrough untouched if already small & clean
   const img = await loadImageElement(file);
+  const origWidth = Math.max(1, img.naturalWidth || img.width);
+  const origHeight = Math.max(1, img.naturalHeight || img.height);
+
+  if (
+    origWidth <= MAX_IMAGE_WIDTH &&
+    origHeight <= MAX_IMAGE_HEIGHT &&
+    file.size <= PASSTHROUGH_IMAGE_BYTES
+  ) {
+    const imageBase64 = await blobToBase64(file);
+    return {
+      rawQrPayload,
+      qrDecodedFromOriginal: rawQrPayload !== null,
+      imageBase64,
+      imageMimeType: originalMimeType,
+      originalBytes: file.size,
+      compressedBytes: file.size,
+      width: origWidth,
+      height: origHeight,
+    };
+  }
+
+  // Step 3: Compress proportionally inside 1024x1280 bounding box under 600KB
   const baseScale = Math.min(
     1,
-    MAX_IMAGE_WIDTH / Math.max(1, img.naturalWidth || img.width),
-    MAX_IMAGE_HEIGHT / Math.max(1, img.naturalHeight || img.height)
+    MAX_IMAGE_WIDTH / origWidth,
+    MAX_IMAGE_HEIGHT / origHeight
   );
 
-  let targetWidth = Math.max(
-    1,
-    Math.round((img.naturalWidth || img.width) * baseScale)
-  );
-  let targetHeight = Math.max(
-    1,
-    Math.round((img.naturalHeight || img.height) * baseScale)
-  );
+  const targetWidth = Math.max(1, Math.round(origWidth * baseScale));
+  const targetHeight = Math.max(1, Math.round(origHeight * baseScale));
 
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d");
@@ -196,6 +221,24 @@ export async function prepareQrAndCompressedImage(
     if (selectedBlob) {
       break;
     }
+  }
+
+  // Avoid bloating smaller PNG/WebP/JPEG uploads when original is already <= 600KB
+  if (
+    file.size <= MAX_COMPRESSED_IMAGE_BYTES &&
+    (!selectedBlob || selectedBlob.size >= file.size)
+  ) {
+    const imageBase64 = await blobToBase64(file);
+    return {
+      rawQrPayload,
+      qrDecodedFromOriginal: rawQrPayload !== null,
+      imageBase64,
+      imageMimeType: originalMimeType,
+      originalBytes: file.size,
+      compressedBytes: file.size,
+      width: origWidth,
+      height: origHeight,
+    };
   }
 
   if (!selectedBlob) {

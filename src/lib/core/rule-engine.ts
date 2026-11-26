@@ -379,6 +379,7 @@ function toSafeEvidenceVietQr(
     bankBin: qr.bankBin,
     bankShortName: qr.bankShortName,
     bankName: qr.bankName,
+    merchantName: qr.merchantName ? maskPiiText(qr.merchantName) : null,
     accountDisplayMasked,
     accountKeyHmac,
     serviceCode: qr.serviceCode,
@@ -402,27 +403,43 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
   const rawText = input.text ?? "";
   const iocMap = new Map<string, ExtractedIoc>();
 
-  // 1. Prompt Injection & Text Normalization
-  const injectionCheck = rawText
-    ? detectPromptInjectionAttempts(rawText)
-    : { detected: false, matchedPatterns: [] };
-
-  const textForSummary = [rawText, ...(input.urls ?? [])]
-    .filter((part) => part.trim().length > 0)
-    .join(" | ");
-  const maskedInputSummary = maskPiiText(
-    textForSummary || (input.rawQrPayload ? "[VIETQR_SCAN]" : "")
-  );
-  const sandboxedInput = sandboxUntrustedInput(maskedInputSummary);
-
-  // 2. VietQR Verification (Zero-Trust re-parse)
+  // 1. VietQR / Quishing URL-QR Pre-Check (run before Prompt Injection & Summary)
+  const trimmedQr = input.rawQrPayload?.trim() ?? "";
   let parsedQr: VietQrParseResult | null = null;
   let accountKeyHmac: string | null = null;
   let qrScore = 0;
+  let qrUrls: string[] = [];
+  let qrPurposeUrls: string[] = [];
+  let isUrlQr = false;
 
-  if (input.rawQrPayload !== undefined && input.rawQrPayload.trim().length > 0) {
-    parsedQr = parseVietQr(input.rawQrPayload);
+  const injectionSources: string[] = [];
+  if (rawText) {
+    injectionSources.push(rawText);
+  }
 
+  if (trimmedQr.length > 0) {
+    const candidateQr = parseVietQr(trimmedQr);
+    if (candidateQr.isValid) {
+      parsedQr = candidateQr;
+      if (parsedQr.purpose) {
+        qrPurposeUrls = extractUrlsFromText(parsedQr.purpose);
+        injectionSources.push(parsedQr.purpose);
+      }
+    } else {
+      const extractedQrUrls = extractUrlsFromText(trimmedQr);
+      injectionSources.push(trimmedQr);
+      if (extractedQrUrls.length > 0) {
+        // Non-VietQR URL payload (Quishing / web URL QR): analyze URLs directly without CRC penalty
+        isUrlQr = true;
+        qrUrls = extractedQrUrls;
+        parsedQr = null;
+      } else {
+        parsedQr = candidateQr;
+      }
+    }
+  }
+
+  if (parsedQr) {
     if (!parsedQr.crcValid) {
       qrScore += 45;
     } else if (!parsedQr.isValid) {
@@ -454,10 +471,40 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     }
   }
 
+  // 2. Prompt Injection & Text Normalization
+  const matchedInjectionPatterns = new Set<string>();
+  for (const source of injectionSources) {
+    const check = detectPromptInjectionAttempts(source);
+    if (check.detected) {
+      for (const pat of check.matchedPatterns) {
+        matchedInjectionPatterns.add(pat);
+      }
+    }
+  }
+  const injectionCheck = {
+    detected: matchedInjectionPatterns.size > 0,
+    matchedPatterns: Array.from(matchedInjectionPatterns),
+  };
+
+  const textForSummary = [
+    rawText,
+    ...(isUrlQr ? qrUrls : []),
+    ...(input.urls ?? []),
+  ]
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .join(" | ");
+  const maskedInputSummary = maskPiiText(
+    textForSummary || (trimmedQr.length > 0 ? "[VIETQR_SCAN]" : "")
+  );
+  const sandboxedInput = sandboxUntrustedInput(maskedInputSummary);
+
   // 3. URL Forensics (Zero-SSRF)
   const combinedCandidateUrls = Array.from(
     new Set([
       ...extractUrlsFromText(rawText),
+      ...qrUrls,
+      ...qrPurposeUrls,
       ...(input.urls ?? []).map((u) => u.trim()).filter(Boolean),
     ])
   ).slice(0, 10);
@@ -551,6 +598,24 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
       weight: 40,
       detail: `Prompt injection directives detected (${injectionCheck.matchedPatterns.join(", ")})`,
     });
+  }
+
+  if (isUrlQr) {
+    const qrUrlSet = new Set(qrUrls);
+    const qrOnlyResults = urlResults.filter((u) => qrUrlSet.has(u.rawUrl));
+    if (
+      qrOnlyResults.length > 0 &&
+      qrOnlyResults.some((u) => !u.isOfficial && u.riskScore === 0) &&
+      qrOnlyResults.every((u) => u.riskScore === 0)
+    ) {
+      heuristicSignals.push({
+        code: "NON_VIETQR_URL_PAYLOAD",
+        category: "non_vietqr_url",
+        weight: 15,
+        detail:
+          "QR payload encodes an unverified external URL instead of a standard VietQR bank transfer",
+      });
+    }
   }
 
   const hasApkUrlSignal = urlResults.some((u) =>
