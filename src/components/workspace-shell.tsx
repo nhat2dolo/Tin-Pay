@@ -84,6 +84,10 @@ export function WorkspaceShell() {
   const [customPatternValue, setCustomPatternValue] = useState("970422");
   const [customAction, setCustomAction] = useState<RuleAction>("BLOCK");
   const [customRuleName, setCustomRuleName] = useState("");
+  const [leftOpsTab, setLeftOpsTab] = useState<"cases" | "rules">("cases");
+  const [rightBacktestTab, setRightBacktestTab] = useState<
+    "results" | "custom"
+  >("results");
 
   const inFlightOverviewRef = useRef(false);
   const lastActivityAtRef = useRef<number>(0);
@@ -326,6 +330,7 @@ export function WorkspaceShell() {
   const handleSelectAndBacktestCase = async (caseId: string) => {
     touchActivity();
     setSelectedCaseId(caseId);
+    setRightBacktestTab("results");
     setIsRunningBacktest(true);
     setErrorBanner(null);
     scrollToBacktest();
@@ -369,6 +374,7 @@ export function WorkspaceShell() {
     if (!pv) return;
 
     setSelectedCaseId(null);
+    setRightBacktestTab("results");
     setIsRunningBacktest(true);
     setErrorBanner(null);
     scrollToBacktest();
@@ -587,133 +593,208 @@ export function WorkspaceShell() {
         : t.workspace.syncLive;
 
   return (
-    <div className="space-y-5">
-      {/* Tier 1: Compact Ops Header & Toolbar */}
+    <div className="space-y-4">
+      {/* Tier 1: Unified Top Command Band */}
       <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-md bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
-              {t.workspace.badge}
-            </span>
-            <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-xs font-semibold text-slate-700">
-              {t.status.sliceTag}
-            </span>
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+          {/* Left: Title + Subtitle + Session & Sync Status */}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center rounded-md bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">
+                {t.workspace.badge}
+              </span>
+              <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
+                {t.status.sliceTag}
+              </span>
+            </div>
+
+            <h1 className="mt-2 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              {t.workspace.title}
+            </h1>
+            <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600 sm:text-sm">
+              {t.workspace.subtitle}
+            </p>
+
+            {authenticated && (
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
+                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>
+                    {t.workspace.sessionActiveLabel}:{" "}
+                    {sessionInfo?.sub ?? "Demo"}
+                  </span>
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-slate-700">
+                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{syncStatusLabel}</span>
+                </span>
+                {overview?.fetchedAt && (
+                  <span className="font-mono text-slate-500 tabular-nums">
+                    {t.workspace.lastSyncedLabel}:{" "}
+                    {new Date(overview.fetchedAt).toLocaleTimeString()}
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
-          <Link
-            href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.workspace.backToShield}</span>
-          </Link>
-        </div>
+          {/* Right: 5 Compact KPI Tiles + Action Buttons */}
+          <div className="flex shrink-0 flex-col gap-2.5 lg:items-end">
+            {authenticated && overview && (
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-rose-600" />
+                    <span className="font-mono text-xl font-bold text-rose-700 tabular-nums">
+                      {overview.stats.escalatedCount}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    {t.workspace.statEscalated}
+                  </span>
+                </div>
 
-        <h1 className="mt-3 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
-          {t.workspace.title}
-        </h1>
-        <p className="mt-1 max-w-4xl text-sm leading-6 text-slate-600">
-          {t.workspace.subtitle}
-        </p>
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-slate-700" />
+                    <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                      {overview.stats.openCount}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    {t.workspace.statOpen}
+                  </span>
+                </div>
 
-        {authenticated && (
-          <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-3 text-xs">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
-                <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>
-                  {t.workspace.sessionActiveLabel}: {sessionInfo?.sub ?? "Demo"}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-slate-700">
-                <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{syncStatusLabel}</span>
-              </span>
-              {overview?.fetchedAt && (
-                <span className="font-mono text-slate-500 tabular-nums">
-                  {t.workspace.lastSyncedLabel}:{" "}
-                  {new Date(overview.fetchedAt).toLocaleTimeString()}
-                </span>
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-amber-500" />
+                    <span className="font-mono text-xl font-bold text-amber-700 tabular-nums">
+                      {overview.stats.hubIocCount}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    {t.workspace.statHubIocs}
+                  </span>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-emerald-600" />
+                    <span className="font-mono text-xl font-bold text-emerald-700 tabular-nums">
+                      {overview.stats.activeRulesCount}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    {t.workspace.statActiveRules}
+                  </span>
+                </div>
+
+                <div className="col-span-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 sm:col-span-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-slate-400" />
+                    <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
+                      {overview.stats.historicalTxCount}
+                    </span>
+                  </div>
+                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                    {t.workspace.statHistoricalTx}
+                  </span>
+                </div>
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              {authenticated && (
+                <>
+                  <button
+                    type="button"
+                    disabled={isSeeding}
+                    onClick={handleSeed}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    {isSeeding ? (
+                      <Loader2
+                        className="h-3.5 w-3.5 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Database className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isSeeding
+                        ? t.workspace.seedingButton
+                        : t.workspace.seedButton}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      touchActivity();
+                      if (idlePaused) {
+                        setIdlePaused(false);
+                        setIsPaused(false);
+                        void loadOverview();
+                      } else {
+                        setIsPaused((prev) => !prev);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50"
+                  >
+                    {isPaused || idlePaused ? (
+                      <>
+                        <Play className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.workspace.resumeSyncButton}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Pause className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{t.workspace.pauseSyncButton}</span>
+                      </>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={isRefreshing}
+                    onClick={() => {
+                      touchActivity();
+                      if (idlePaused) setIdlePaused(false);
+                      void loadOverview();
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
+                      aria-hidden="true"
+                    />
+                    <span>{t.workspace.refreshButton}</span>
+                  </button>
+                </>
+              )}
+
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>{t.workspace.backToShield}</span>
+              </Link>
+
+              {authenticated && (
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{t.workspace.signOutButton}</span>
+                </button>
               )}
             </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                disabled={isSeeding}
-                onClick={handleSeed}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-              >
-                {isSeeding ? (
-                  <Loader2
-                    className="h-3.5 w-3.5 animate-spin"
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Database className="h-3.5 w-3.5" aria-hidden="true" />
-                )}
-                <span>
-                  {isSeeding
-                    ? t.workspace.seedingButton
-                    : t.workspace.seedButton}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  touchActivity();
-                  if (idlePaused) {
-                    setIdlePaused(false);
-                    setIsPaused(false);
-                    void loadOverview();
-                  } else {
-                    setIsPaused((prev) => !prev);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50"
-              >
-                {isPaused || idlePaused ? (
-                  <>
-                    <Play className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t.workspace.resumeSyncButton}</span>
-                  </>
-                ) : (
-                  <>
-                    <Pause className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>{t.workspace.pauseSyncButton}</span>
-                  </>
-                )}
-              </button>
-
-              <button
-                type="button"
-                disabled={isRefreshing}
-                onClick={() => {
-                  touchActivity();
-                  if (idlePaused) setIdlePaused(false);
-                  void loadOverview();
-                }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
-                  aria-hidden="true"
-                />
-                <span>{t.workspace.refreshButton}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
-              >
-                <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.workspace.signOutButton}</span>
-              </button>
-            </div>
           </div>
-        )}
+        </div>
       </section>
 
       {errorBanner && (
@@ -848,76 +929,9 @@ export function WorkspaceShell() {
             </section>
           )}
 
-          {/* Tier 1 KPI Strip */}
-          {overview && (
-            <section className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                <span className="block text-[11px] font-semibold text-slate-500">
-                  {t.workspace.statEscalated}
-                </span>
-                <span className="mt-1 block font-mono text-xl font-bold text-rose-700 tabular-nums">
-                  {overview.stats.escalatedCount}
-                </span>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                <span className="block text-[11px] font-semibold text-slate-500">
-                  {t.workspace.statOpen}
-                </span>
-                <span className="mt-1 block font-mono text-xl font-bold text-slate-900 tabular-nums">
-                  {overview.stats.openCount}
-                </span>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                <span className="block text-[11px] font-semibold text-slate-500">
-                  {t.workspace.statHubIocs}
-                </span>
-                <span className="mt-1 block font-mono text-xl font-bold text-amber-700 tabular-nums">
-                  {overview.stats.hubIocCount}
-                </span>
-              </div>
-              <div className="rounded-xl border border-slate-200 bg-white p-3.5">
-                <span className="block text-[11px] font-semibold text-slate-500">
-                  {t.workspace.statActiveRules}
-                </span>
-                <span className="mt-1 block font-mono text-xl font-bold text-emerald-700 tabular-nums">
-                  {overview.stats.activeRulesCount}
-                </span>
-              </div>
-              <div className="col-span-2 rounded-xl border border-slate-200 bg-white p-3.5 sm:col-span-1">
-                <span className="block text-[11px] font-semibold text-slate-500">
-                  {t.workspace.statHistoricalTx}
-                </span>
-                <span className="mt-1 block font-mono text-xl font-bold text-slate-900 tabular-nums">
-                  {overview.stats.historicalTxCount}
-                </span>
-              </div>
-            </section>
-          )}
-
           {overview && (
             <>
-              {/* Tier 2: Case Queue (5 cols) + Rule Proposal & Backtest (7 cols) */}
-              <div className="grid items-start gap-5 xl:grid-cols-12">
-                <div className="xl:col-span-5">
-                  <CaseQueuePanel
-                    cases={overview.cases}
-                    selectedCaseId={selectedCaseId}
-                    resolvingCaseId={resolvingCaseId}
-                    onSelectAndBacktest={handleSelectAndBacktestCase}
-                    onResolveCase={handleResolveCase}
-                  />
-                </div>
-                <div ref={backtestSectionRef} className="xl:col-span-7">
-                  <RuleBacktestPanel
-                    backtestResult={backtestResult}
-                    isRunningBacktest={isRunningBacktest}
-                    approvingKey={approvingKey}
-                    onApproveCandidate={handleApproveCandidate}
-                  />
-                </div>
-              </div>
-
-              {/* Tier 3: Hero Full-Width Fraud Entity Graph (@xyflow/react) */}
+              {/* Tier 2: CENTERED WIDE HERO — Fraud Entity Graph (12/12 Full Width) */}
               <EntityGraphPanel
                 graph={overview.graph}
                 onSelectCaseForBacktest={handleSelectAndBacktestCase}
@@ -935,32 +949,141 @@ export function WorkspaceShell() {
                 }}
               />
 
-              {/* Tier 4: Custom Rule Simulator (5 cols) + Postgres Rules Lifecycle (7 cols) */}
+              {/* Tier 3: Full-Width Operations Deck (Left 7 cols Tables | Right 5 cols Backtest/Simulator) */}
               <div className="grid items-start gap-5 xl:grid-cols-12">
-                <div className="xl:col-span-5">
-                  <CustomRuleSimulatorCard
-                    isRunningBacktest={isRunningBacktest}
-                    customPatternType={customPatternType}
-                    customPatternValue={customPatternValue}
-                    customAction={customAction}
-                    customRuleName={customRuleName}
-                    onCustomPatternTypeChange={setCustomPatternType}
-                    onCustomPatternValueChange={setCustomPatternValue}
-                    onCustomActionChange={setCustomAction}
-                    onCustomRuleNameChange={setCustomRuleName}
-                    onRunCustomBacktest={() => void runCustomBacktest()}
-                  />
-                </div>
-                <div className="xl:col-span-7">
-                  <RulesLifecycleCard
-                    rules={overview.rules}
-                    approvingKey={approvingKey}
-                    archivingRuleId={archivingRuleId}
-                    onApproveExistingRule={handleApproveExistingRule}
-                    onBacktestExistingRule={handleBacktestExistingRule}
-                    onArchiveRule={handleArchiveRule}
-                  />
-                </div>
+                {/* Left Column: High-Density Unified Operations Table */}
+                <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 xl:col-span-7">
+                  <div
+                    role="tablist"
+                    className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={leftOpsTab === "cases"}
+                      onClick={() => setLeftOpsTab("cases")}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        leftOpsTab === "cases"
+                          ? "bg-slate-900 text-white"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      }`}
+                    >
+                      <span>{t.workspace.opsTabCases}</span>
+                      <span className="font-mono tabular-nums">
+                        ({overview.cases.length})
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={leftOpsTab === "rules"}
+                      onClick={() => setLeftOpsTab("rules")}
+                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        leftOpsTab === "rules"
+                          ? "bg-slate-900 text-white"
+                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      }`}
+                    >
+                      <span>{t.workspace.opsTabRules}</span>
+                      <span className="font-mono tabular-nums">
+                        ({overview.rules.length})
+                      </span>
+                    </button>
+                  </div>
+
+                  {leftOpsTab === "cases" ? (
+                    <CaseQueuePanel
+                      embedded
+                      cases={overview.cases}
+                      selectedCaseId={selectedCaseId}
+                      resolvingCaseId={resolvingCaseId}
+                      onSelectAndBacktest={handleSelectAndBacktestCase}
+                      onResolveCase={handleResolveCase}
+                    />
+                  ) : (
+                    <RulesLifecycleCard
+                      embedded
+                      rules={overview.rules}
+                      approvingKey={approvingKey}
+                      archivingRuleId={archivingRuleId}
+                      onApproveExistingRule={handleApproveExistingRule}
+                      onBacktestExistingRule={handleBacktestExistingRule}
+                      onArchiveRule={handleArchiveRule}
+                    />
+                  )}
+                </section>
+
+                {/* Right Column: Unified Rule Backtest & Custom Simulator */}
+                <section
+                  ref={backtestSectionRef}
+                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 xl:col-span-5"
+                >
+                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                    <div
+                      role="tablist"
+                      className="flex flex-wrap items-center gap-1.5"
+                    >
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={rightBacktestTab === "results"}
+                        onClick={() => setRightBacktestTab("results")}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          rightBacktestTab === "results"
+                            ? "bg-slate-900 text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {t.workspace.backtestTabResults}
+                      </button>
+
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={rightBacktestTab === "custom"}
+                        onClick={() => setRightBacktestTab("custom")}
+                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                          rightBacktestTab === "custom"
+                            ? "bg-slate-900 text-white"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                        }`}
+                      >
+                        {t.workspace.backtestTabCustom}
+                      </button>
+                    </div>
+
+                    {rightBacktestTab === "results" && backtestResult?.caseId && (
+                      <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                        Case #{backtestResult.caseId.slice(0, 8)}
+                      </span>
+                    )}
+                  </div>
+
+                  {rightBacktestTab === "results" ? (
+                    <RuleBacktestPanel
+                      embedded
+                      backtestResult={backtestResult}
+                      isRunningBacktest={isRunningBacktest}
+                      approvingKey={approvingKey}
+                      onApproveCandidate={handleApproveCandidate}
+                    />
+                  ) : (
+                    <CustomRuleSimulatorCard
+                      embedded
+                      isRunningBacktest={isRunningBacktest}
+                      customPatternType={customPatternType}
+                      customPatternValue={customPatternValue}
+                      customAction={customAction}
+                      customRuleName={customRuleName}
+                      onCustomPatternTypeChange={setCustomPatternType}
+                      onCustomPatternValueChange={setCustomPatternValue}
+                      onCustomActionChange={setCustomAction}
+                      onCustomRuleNameChange={setCustomRuleName}
+                      onRunCustomBacktest={() => void runCustomBacktest()}
+                    />
+                  )}
+                </section>
               </div>
             </>
           )}

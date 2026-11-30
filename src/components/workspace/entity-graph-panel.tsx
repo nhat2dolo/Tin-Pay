@@ -185,11 +185,11 @@ export function EntityGraphPanel({
         </div>
       )}
 
-      <div className="mt-3 grid gap-4 lg:grid-cols-12">
+      <div className="mt-3 grid gap-4 xl:grid-cols-12">
         {/* Main Full-Width ReactFlow Canvas */}
-        <div className="lg:col-span-9">
+        <div className="xl:col-span-9">
           {graph.nodes.length === 0 ? (
-            <div className="flex h-[430px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-600">
+            <div className="flex h-[460px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-600 lg:h-[520px]">
               <Network
                 className="mb-2 h-6 w-6 text-slate-400"
                 aria-hidden="true"
@@ -197,14 +197,14 @@ export function EntityGraphPanel({
               <span>{t.workspace.graphEmpty}</span>
             </div>
           ) : (
-            <div className="h-[430px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+            <div className="h-[460px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 lg:h-[520px]">
               <ReactFlow
                 forceColorMode="light"
                 nodes={flowNodes}
                 edges={flowEdges}
                 onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
                 fitView
-                fitViewOptions={{ padding: 0.16 }}
+                fitViewOptions={{ padding: 0.14 }}
                 nodesDraggable={false}
                 nodesConnectable={false}
                 elementsSelectable={true}
@@ -217,7 +217,7 @@ export function EntityGraphPanel({
         </div>
 
         {/* Fixed Side Node Inspector */}
-        <aside className="h-[430px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs lg:col-span-3">
+        <aside className="h-[460px] overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs lg:h-[520px] xl:col-span-3">
           <span className="block font-bold uppercase tracking-wide text-slate-600">
             {t.workspace.graphInspectorHeading}
           </span>

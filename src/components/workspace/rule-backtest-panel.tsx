@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   AlertTriangle,
   Archive,
@@ -8,6 +8,7 @@ import {
   Database,
   Loader2,
   Play,
+  Search,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
@@ -27,6 +28,7 @@ interface RuleBacktestPanelProps {
   backtestResult: WorkspaceBacktestResponse | null;
   isRunningBacktest: boolean;
   approvingKey: string | null;
+  embedded?: boolean;
   onApproveCandidate: (
     candidate: WorkspaceEvaluatedCandidate,
     confirmHighFalsePositive: boolean
@@ -39,6 +41,7 @@ interface CustomRuleSimulatorCardProps {
   customPatternValue: string;
   customAction: RuleAction;
   customRuleName: string;
+  embedded?: boolean;
   onCustomPatternTypeChange: (value: RulePatternType) => void;
   onCustomPatternValueChange: (value: string) => void;
   onCustomActionChange: (value: RuleAction) => void;
@@ -50,6 +53,7 @@ interface RulesLifecycleCardProps {
   rules: readonly WorkspaceRuleItem[];
   approvingKey: string | null;
   archivingRuleId: string | null;
+  embedded?: boolean;
   onApproveExistingRule: (
     rule: WorkspaceRuleItem,
     confirmHighFalsePositive: boolean
@@ -82,6 +86,7 @@ export function RuleBacktestPanel({
   backtestResult,
   isRunningBacktest,
   approvingKey,
+  embedded = false,
   onApproveCandidate,
 }: RuleBacktestPanelProps) {
   const { locale, t } = useLocale();
@@ -100,22 +105,24 @@ export function RuleBacktestPanel({
       backtestResult?.sourceCaseVerdict === "ALLOW"
   );
 
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Database className="h-4 w-4 text-slate-700" aria-hidden="true" />
-          <h2 className="text-sm font-bold text-slate-900">
-            {t.workspace.backtestHeading}
-          </h2>
+  const innerContent = (
+    <>
+      {!embedded && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Database className="h-4 w-4 text-slate-700" aria-hidden="true" />
+            <h2 className="text-sm font-bold text-slate-900">
+              {t.workspace.backtestHeading}
+            </h2>
+          </div>
+          {backtestResult?.caseId && (
+            <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+              Case #{backtestResult.caseId.slice(0, 8)}
+            </span>
+          )}
         </div>
-        {backtestResult?.caseId && (
-          <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-            Case #{backtestResult.caseId.slice(0, 8)}
-          </span>
-        )}
-      </div>
-      <p className="mt-1 text-xs text-slate-600">
+      )}
+      <p className={embedded ? "text-xs text-slate-600" : "mt-1 text-xs text-slate-600"}>
         {t.workspace.backtestSubtitle}
       </p>
 
@@ -125,7 +132,7 @@ export function RuleBacktestPanel({
           <span>{t.workspace.backtestRunning}</span>
         </div>
       ) : backtestResult && backtestResult.candidates.length > 0 ? (
-        <div className="mt-4 max-h-[540px] space-y-3 overflow-y-auto pr-1">
+        <div className="mt-3 max-h-[540px] space-y-3 overflow-y-auto pr-1">
           {isCleanSourceCase && (
             <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
               <AlertTriangle
@@ -359,6 +366,16 @@ export function RuleBacktestPanel({
           {t.workspace.backtestNoCandidates}
         </div>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return <div>{innerContent}</div>;
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+      {innerContent}
     </section>
   );
 }
@@ -369,6 +386,7 @@ export function CustomRuleSimulatorCard({
   customPatternValue,
   customAction,
   customRuleName,
+  embedded = false,
   onCustomPatternTypeChange,
   onCustomPatternValueChange,
   onCustomActionChange,
@@ -377,19 +395,21 @@ export function CustomRuleSimulatorCard({
 }: CustomRuleSimulatorCardProps) {
   const { t } = useLocale();
 
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-      <div className="flex items-center gap-2">
-        <SlidersHorizontal
-          className="h-4 w-4 text-slate-700"
-          aria-hidden="true"
-        />
-        <h2 className="text-sm font-bold text-slate-900">
-          {t.workspace.backtestCustomHeading}
-        </h2>
-      </div>
+  const innerContent = (
+    <>
+      {!embedded && (
+        <div className="mb-3 flex items-center gap-2">
+          <SlidersHorizontal
+            className="h-4 w-4 text-slate-700"
+            aria-hidden="true"
+          />
+          <h2 className="text-sm font-bold text-slate-900">
+            {t.workspace.backtestCustomHeading}
+          </h2>
+        </div>
+      )}
 
-      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label
             htmlFor="custom-pattern-type"
@@ -478,107 +498,247 @@ export function CustomRuleSimulatorCard({
         <Play className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{t.workspace.backtestRunCustomBtn}</span>
       </button>
+    </>
+  );
+
+  if (embedded) {
+    return <div>{innerContent}</div>;
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+      {innerContent}
     </section>
   );
 }
+
+type RulesStatusFilter = "all" | RuleStatus;
 
 export function RulesLifecycleCard({
   rules,
   approvingKey,
   archivingRuleId,
+  embedded = false,
   onApproveExistingRule,
   onBacktestExistingRule,
   onArchiveRule,
 }: RulesLifecycleCardProps) {
   const { t } = useLocale();
+  const [statusFilter, setStatusFilter] = useState<RulesStatusFilter>("all");
+  const [searchQuery, setSearchQuery] = useState("");
 
-  return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-      <h2 className="text-sm font-bold text-slate-900">
-        {t.workspace.rulesTableHeading}
-      </h2>
+  const filteredRules = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return rules.filter((rule) => {
+      if (statusFilter !== "all" && rule.status !== statusFilter) {
+        return false;
+      }
+      if (!query) {
+        return true;
+      }
+      return (
+        rule.name.toLowerCase().includes(query) ||
+        rule.patternValue.toLowerCase().includes(query) ||
+        rule.patternType.toLowerCase().includes(query) ||
+        rule.action.toLowerCase().includes(query)
+      );
+    });
+  }, [rules, searchQuery, statusFilter]);
 
-      {rules.length === 0 ? (
-        <p className="mt-2 text-xs text-slate-600">
-          {t.workspace.rulesTableEmpty}
-        </p>
-      ) : (
-        <div className="mt-3 max-h-[420px] space-y-2 overflow-y-auto pr-1">
-          {rules.map((rule) => {
-            const isArchiving = archivingRuleId === rule.id;
-            const isApproving = approvingKey === rule.id;
-            const fprHigh =
-              (rule.backtestSummary?.falsePositiveRate ?? 0) > 0.1;
+  const statusFilters: Array<{
+    key: RulesStatusFilter;
+    label: string;
+    count: number;
+  }> = [
+    { key: "all", label: t.workspace.rulesFilterAll, count: rules.length },
+    {
+      key: "active",
+      label: t.workspace.rulesStatusLabels.active,
+      count: rules.filter((r) => r.status === "active").length,
+    },
+    {
+      key: "draft",
+      label: t.workspace.rulesStatusLabels.draft,
+      count: rules.filter((r) => r.status === "draft").length,
+    },
+    {
+      key: "archived",
+      label: t.workspace.rulesStatusLabels.archived,
+      count: rules.filter((r) => r.status === "archived").length,
+    },
+  ];
 
+  const innerContent = (
+    <>
+      {!embedded && (
+        <h2 className="mb-3 text-sm font-bold text-slate-900">
+          {t.workspace.rulesTableHeading}
+        </h2>
+      )}
+
+      {/* 1-Row Search & Status Filter Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={t.workspace.rulesSearchPlaceholder}
+            aria-label={t.workspace.rulesSearchPlaceholder}
+            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+          />
+        </div>
+
+        <div className="flex flex-wrap gap-1">
+          {statusFilters.map((opt) => {
+            const active = statusFilter === opt.key;
             return (
-              <article
-                key={rule.id}
-                className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-slate-50/60 p-3 sm:flex-row sm:items-center sm:justify-between"
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setStatusFilter(opt.key)}
+                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? "border-slate-900 bg-slate-900 text-white"
+                    : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
+                }`}
               >
-                <div className="min-w-0 space-y-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span
-                      className={`rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${RULE_STATUS_BADGE[rule.status]}`}
-                    >
-                      {t.workspace.rulesStatusLabels[rule.status]}
-                    </span>
-                    <span className="rounded border border-slate-200 bg-white px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-800">
-                      {rule.patternType} · {rule.action}
-                    </span>
-                    {rule.backtestSummary && (
-                      <span className="font-mono text-[11px] text-slate-600 tabular-nums">
-                        +{rule.backtestSummary.newlyCaughtScams} / FPR{" "}
-                        {formatPercent(rule.backtestSummary.falsePositiveRate)}
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-xs font-semibold text-slate-900">
-                    {rule.name}
-                  </p>
-                  <p className="font-mono text-[11px] break-all text-slate-500">
-                    {rule.patternValue}
-                  </p>
-                </div>
-
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => onBacktestExistingRule(rule)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100"
-                  >
-                    <Play className="h-3 w-3" aria-hidden="true" />
-                    <span>{t.workspace.rulesBacktestRowButton}</span>
-                  </button>
-
-                  {rule.status === "draft" && (
-                    <button
-                      type="button"
-                      disabled={isApproving || fprHigh}
-                      onClick={() => onApproveExistingRule(rule, false)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
-                    >
-                      <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
-                      <span>{t.workspace.rulesApproveDraftButton}</span>
-                    </button>
-                  )}
-
-                  {rule.status !== "archived" && (
-                    <button
-                      type="button"
-                      disabled={isArchiving}
-                      onClick={() => onArchiveRule(rule.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
-                    >
-                      <Archive className="h-3 w-3" aria-hidden="true" />
-                      <span>{t.workspace.rulesArchiveButton}</span>
-                    </button>
-                  )}
-                </div>
-              </article>
+                {opt.label}{" "}
+                <span className="font-mono tabular-nums">({opt.count})</span>
+              </button>
             );
           })}
         </div>
+      </div>
+
+      {filteredRules.length === 0 ? (
+        <div className="mt-3 rounded-lg border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-600">
+          {t.workspace.rulesTableEmpty}
+        </div>
+      ) : (
+        <div className="mt-3 max-h-[540px] overflow-auto rounded-lg border border-slate-200">
+          <table className="w-full border-collapse text-left text-xs">
+            <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
+              <tr>
+                <th className="px-2.5 py-2 whitespace-nowrap">
+                  {t.workspace.rulesColStatus}
+                </th>
+                <th className="px-2.5 py-2 whitespace-nowrap">
+                  {t.workspace.rulesColTypeAction}
+                </th>
+                <th className="px-2.5 py-2">
+                  {t.workspace.rulesColNamePattern}
+                </th>
+                <th className="px-2.5 py-2 whitespace-nowrap">
+                  {t.workspace.rulesColBacktest}
+                </th>
+                <th className="px-2.5 py-2 text-right whitespace-nowrap">
+                  {t.workspace.rulesColActions}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 bg-white">
+              {filteredRules.map((rule) => {
+                const isArchiving = archivingRuleId === rule.id;
+                const isApproving = approvingKey === rule.id;
+                const fprHigh =
+                  (rule.backtestSummary?.falsePositiveRate ?? 0) > 0.1;
+
+                return (
+                  <tr
+                    key={rule.id}
+                    className="align-top transition hover:bg-slate-50/80"
+                  >
+                    <td className="px-2.5 py-2.5 whitespace-nowrap">
+                      <span
+                        className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${RULE_STATUS_BADGE[rule.status]}`}
+                      >
+                        {t.workspace.rulesStatusLabels[rule.status]}
+                      </span>
+                    </td>
+                    <td className="px-2.5 py-2.5 whitespace-nowrap">
+                      <span className="inline-block rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold text-slate-800">
+                        {rule.patternType} · {rule.action}
+                      </span>
+                    </td>
+                    <td className="min-w-[200px] max-w-[320px] px-2.5 py-2.5">
+                      <p className="font-semibold text-slate-900">{rule.name}</p>
+                      <p className="mt-0.5 font-mono text-[11px] break-all text-slate-500">
+                        {rule.patternValue}
+                      </p>
+                    </td>
+                    <td className="px-2.5 py-2.5 font-mono text-[11px] whitespace-nowrap text-slate-700 tabular-nums">
+                      {rule.backtestSummary ? (
+                        <span>
+                          +{rule.backtestSummary.newlyCaughtScams} /{" "}
+                          {formatPercent(
+                            rule.backtestSummary.falsePositiveRate
+                          )}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">—</span>
+                      )}
+                    </td>
+                    <td className="px-2.5 py-2.5 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => onBacktestExistingRule(rule)}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          <Play className="h-3 w-3" aria-hidden="true" />
+                          <span>{t.workspace.rulesBacktestRowButton}</span>
+                        </button>
+
+                        {rule.status === "draft" && (
+                          <button
+                            type="button"
+                            disabled={isApproving || fprHigh}
+                            onClick={() => onApproveExistingRule(rule, false)}
+                            className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                          >
+                            <CheckCircle2
+                              className="h-3 w-3"
+                              aria-hidden="true"
+                            />
+                            <span>{t.workspace.rulesApproveDraftButton}</span>
+                          </button>
+                        )}
+
+                        {rule.status !== "archived" && (
+                          <button
+                            type="button"
+                            disabled={isArchiving}
+                            onClick={() => onArchiveRule(rule.id)}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
+                          >
+                            <Archive className="h-3 w-3" aria-hidden="true" />
+                            <span>{t.workspace.rulesArchiveButton}</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
+    </>
+  );
+
+  if (embedded) {
+    return <div>{innerContent}</div>;
+  }
+
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+      {innerContent}
     </section>
   );
 }

@@ -198,11 +198,25 @@ export interface Dictionary {
     statHubIocs: string;
     statActiveRules: string;
     statHistoricalTx: string;
+    opsTabCases: string;
+    opsTabRules: string;
+    backtestTabResults: string;
+    backtestTabCustom: string;
     queueTitle: string;
+    queueSearchPlaceholder: string;
     queueFilterAll: string;
     queueFilterEscalated: string;
     queueFilterOpen: string;
     queueFilterResolved: string;
+    queueVerdictFilterAll: string;
+    queueColStatus: string;
+    queueColRisk: string;
+    queueColCaseSummary: string;
+    queueColIocs: string;
+    queueColTime: string;
+    queueColActions: string;
+    queueActionBacktestShort: string;
+    queueActionResolveShort: string;
     queueEmpty: string;
     queueProposeButton: string;
     queueResolveButton: string;
@@ -259,6 +273,13 @@ export interface Dictionary {
     backtestAdvisoryAi: string;
     backtestAdvisoryDet: string;
     rulesTableHeading: string;
+    rulesSearchPlaceholder: string;
+    rulesFilterAll: string;
+    rulesColStatus: string;
+    rulesColTypeAction: string;
+    rulesColNamePattern: string;
+    rulesColBacktest: string;
+    rulesColActions: string;
     rulesTableEmpty: string;
     rulesStatusLabels: {
       active: string;
@@ -521,11 +542,25 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       statHubIocs: "Hub IOC (>= 2 ca)",
       statActiveRules: "Rule đang hiệu lực",
       statHistoricalTx: "GD lịch sử Backtest",
-      queueTitle: "1. Hàng đợi Zero-Day Cases (Ẩn danh PII)",
+      opsTabCases: "Hàng đợi Zero-Day Cases",
+      opsTabRules: "Quản trị Fraud Rules Live",
+      backtestTabResults: "Đề xuất & Historical Backtest",
+      backtestTabCustom: "Mô phỏng Rule tùy chỉnh",
+      queueTitle: "Hàng đợi Zero-Day Cases (Ẩn danh PII)",
+      queueSearchPlaceholder: "Tìm #id, tóm tắt hoặc IOC (STK/SĐT/Domain)...",
       queueFilterAll: "Tất cả",
       queueFilterEscalated: "Escalated",
       queueFilterOpen: "Open",
       queueFilterResolved: "Resolved",
+      queueVerdictFilterAll: "Mọi mức (Verdict)",
+      queueColStatus: "Trạng thái",
+      queueColRisk: "Mức rủi ro",
+      queueColCaseSummary: "Ca & Tóm tắt (ẩn PII)",
+      queueColIocs: "IOCs",
+      queueColTime: "Giờ",
+      queueColActions: "Thao tác",
+      queueActionBacktestShort: "Backtest",
+      queueActionResolveShort: "Đóng ca",
       queueEmpty:
         "Chưa có ca nào trong bộ lọc này. Hãy quét thử và bấm Escalate từ Surface 1 (/).",
       queueProposeButton: "Đề xuất Rule & Backtest",
@@ -537,7 +572,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         escalated: "ESCALATED",
         resolved: "RESOLVED",
       },
-      graphTitle: "3. Fraud Entity Graph (@xyflow/react)",
+      graphTitle: "Fraud Entity Graph (@xyflow/react)",
       graphSubtitle:
         "Liên kết Case <-> IOC đã ẩn danh PII. Các nút Hub định danh cao (STK/SĐT/Domain) nối từ 2 ca trở lên được tách thành cụm chiến dịch.",
       graphHubBadge: "HUB",
@@ -554,7 +589,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphInspectorLinkedCases: "Số ca liên kết",
       graphInspectorProposeBtn: "Phân tích & Backtest ca này",
       graphInspectorBacktestIocBtn: "Đưa IOC sang Custom Backtest",
-      backtestHeading: "2. Đề xuất Rule + Historical Transaction Backtest",
+      backtestHeading: "Đề xuất Rule + Historical Transaction Backtest",
       backtestSubtitle:
         "Mô phỏng tác động của rule ứng viên trên toàn bộ kho giao dịch lịch sử trước khi đẩy Live.",
       backtestRunCustomBtn: "Chạy Backtest thử nghiệm",
@@ -567,7 +602,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Cảnh báo: Ca gốc đang được đánh giá ALLOW (rủi ro thấp)",
       backtestCleanCaseWarningBody:
         "Hệ thống KHÔNG tự khuyến nghị chặn các thực thể từ giao dịch sạch. Hãy xác minh thủ công thật kỹ trước khi bấm Approve.",
-      backtestCustomHeading: "4. Mô phỏng Rule tùy chỉnh (so sánh rule hẹp vs bank_bin)",
+      backtestCustomHeading: "Mô phỏng Rule tùy chỉnh (so sánh rule hẹp vs bank_bin)",
       backtestPatternTypeLabel: "Loại mẫu (Pattern Type)",
       backtestPatternValueLabel: "Giá trị khớp (Pattern Value)",
       backtestPatternValuePlaceholder: "Ví dụ: 970422 hoặc huy the hoi vien",
@@ -589,7 +624,14 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backtestApprovingButton: "Đang xác thực & lưu...",
       backtestAdvisoryAi: "Nhận xét Gemini Flash-Lite",
       backtestAdvisoryDet: "Đánh giá Deterministic",
-      rulesTableHeading: "5. Quản trị vòng đời Fraud Rules (Postgres Live)",
+      rulesTableHeading: "Quản trị vòng đời Fraud Rules (Postgres Live)",
+      rulesSearchPlaceholder: "Tìm tên rule, pattern hoặc loại...",
+      rulesFilterAll: "Tất cả",
+      rulesColStatus: "Trạng thái",
+      rulesColTypeAction: "Loại & Hành động",
+      rulesColNamePattern: "Tên Rule & Mẫu IOC",
+      rulesColBacktest: "Backtest (+Scam / FPR)",
+      rulesColActions: "Thao tác",
       rulesTableEmpty: "Chưa có rule nào trong Postgres. Hãy bấm Seed để nạp 3 rule mẫu.",
       rulesStatusLabels: {
         active: "ACTIVE",
@@ -852,11 +894,25 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       statHubIocs: "Hub IOCs (degree >= 2)",
       statActiveRules: "Active Rules",
       statHistoricalTx: "Historical Corpus",
-      queueTitle: "1. Zero-Day Case Queue (PII-Masked)",
+      opsTabCases: "Zero-Day Case Queue",
+      opsTabRules: "Live Fraud Rules",
+      backtestTabResults: "Proposal & Historical Backtest",
+      backtestTabCustom: "Custom Rule Simulator",
+      queueTitle: "Zero-Day Case Queue (PII-Masked)",
+      queueSearchPlaceholder: "Search #id, summary, or IOC...",
       queueFilterAll: "All",
       queueFilterEscalated: "Escalated",
       queueFilterOpen: "Open",
       queueFilterResolved: "Resolved",
+      queueVerdictFilterAll: "All Verdicts",
+      queueColStatus: "Status",
+      queueColRisk: "Risk",
+      queueColCaseSummary: "Case & Summary (PII-Masked)",
+      queueColIocs: "IOCs",
+      queueColTime: "Time",
+      queueColActions: "Actions",
+      queueActionBacktestShort: "Backtest",
+      queueActionResolveShort: "Resolve",
       queueEmpty:
         "No cases match this filter yet. Run a scan and escalate a suspicious case from Surface 1 (/).",
       queueProposeButton: "Propose Rule & Backtest",
@@ -868,7 +924,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         escalated: "ESCALATED",
         resolved: "RESOLVED",
       },
-      graphTitle: "3. Fraud Entity Graph (@xyflow/react)",
+      graphTitle: "Fraud Entity Graph (@xyflow/react)",
       graphSubtitle:
         "Links PII-masked cases and IOCs. High-precision Hubs (Bank Account / Phone / Domain) bridging >= 2 risky reports form Fraud Campaigns.",
       graphHubBadge: "HUB",
@@ -885,7 +941,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphInspectorLinkedCases: "Linked cases",
       graphInspectorProposeBtn: "Propose & Backtest Case",
       graphInspectorBacktestIocBtn: "Load IOC into Custom Backtest",
-      backtestHeading: "2. Rule Proposal + Historical Transaction Backtest",
+      backtestHeading: "Rule Proposal + Historical Transaction Backtest",
       backtestSubtitle:
         "Simulate candidate rules against anonymized historical transactions before pushing live blocks.",
       backtestRunCustomBtn: "Run Custom Backtest",
@@ -898,7 +954,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Caution: Source case is rated ALLOW (low risk)",
       backtestCleanCaseWarningBody:
         "Auto-recommendation is disabled for low-risk ALLOW cases. Verify manually before approving any blocking rule.",
-      backtestCustomHeading: "4. Custom Rule Backtest Simulator (narrow IOC vs broad BIN)",
+      backtestCustomHeading: "Custom Rule Backtest Simulator (narrow IOC vs broad BIN)",
       backtestPatternTypeLabel: "Pattern Type",
       backtestPatternValueLabel: "Pattern Value",
       backtestPatternValuePlaceholder: "e.g. 970422 or huy the hoi vien",
@@ -920,7 +976,14 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backtestApprovingButton: "Validating & saving...",
       backtestAdvisoryAi: "Gemini Flash-Lite Commentary",
       backtestAdvisoryDet: "Deterministic Evaluation",
-      rulesTableHeading: "5. Fraud Rules Lifecycle (Postgres Live)",
+      rulesTableHeading: "Fraud Rules Lifecycle (Postgres Live)",
+      rulesSearchPlaceholder: "Search rule name, pattern, or type...",
+      rulesFilterAll: "All",
+      rulesColStatus: "Status",
+      rulesColTypeAction: "Type & Action",
+      rulesColNamePattern: "Rule Name & IOC Pattern",
+      rulesColBacktest: "Backtest (+Scam / FPR)",
+      rulesColActions: "Actions",
       rulesTableEmpty: "No rules persisted yet. Click Seed to load 3 starter rules.",
       rulesStatusLabels: {
         active: "ACTIVE",
