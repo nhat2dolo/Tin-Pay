@@ -67,6 +67,7 @@ export const OFFICIAL_VN_ALLOWLIST: readonly string[] = [
   "viettelpost.com.vn",
   "jtexpress.vn",
   "vnpt.vn",
+  "vnpt.com.vn",
   "viettel.vn",
   "mobifone.vn",
 ];
@@ -91,6 +92,7 @@ const RISKY_TLDS = new Set([
   "live",
   "vip",
   "cc",
+  "site",
 ]);
 
 const URL_SHORTENERS = new Set([
@@ -169,6 +171,8 @@ const PROTECTED_BRANDS: readonly string[] = [
   "tongcucthue",
   "viettelpost",
   "viettelmoney",
+  "jtexpress",
+  "vnpost",
   "seabank",
   "namabank",
   "lpbank",

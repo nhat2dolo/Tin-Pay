@@ -156,7 +156,13 @@ const HEURISTIC_SPECS: readonly HeuristicPatternSpec[] = [
           t
         )) ||
       (/\bdon hang\b/.test(t) &&
-        /\b(chuyen nham|phi kich hoat|hoi vien|phi hoan|phi luu kho)\b/.test(t)),
+        /\b(chuyen nham|phi kich hoat|hoi vien|phi hoan|phi luu kho)\b/.test(t)) ||
+      (/\b(kich hoat goi bao hiem|goi bao hiem hang hoa)\b/.test(t) &&
+        /\b(shipper|giao hang|buu ta|don hang|j&t|j t|jtexpress|viettel post|tru tu dong|chuyen lai|huy ngay)\b/.test(
+          t
+        )) ||
+      (/\bthe bao hanh\b/.test(t) &&
+        /\b(gop them|phi|ung truoc|chuyen lai|tru tien|kich hoat)\b/.test(t)),
   },
   {
     code: "TASK_SCAM_CTV",
@@ -183,7 +189,13 @@ const HEURISTIC_SPECS: readonly HeuristicPatternSpec[] = [
       (/\b(chuyen nham|gui nham|anh bien lai|bill gia|bien lai gia)\b/.test(
         t
       ) &&
-        /\b(hoan lai|chuyen lai|giu dum|khong goi duoc|tai khoan khac|xac nhan bill)\b/.test(
+        /\b(hoan lai|chuyen lai|tra lai|giu dum|khong goi duoc|tai khoan khac|tai khoan moi|xac nhan bill)\b/.test(
+          t
+        )) ||
+      (/\b(khong (?:tien )?nghe may|khong goi duoc|doi so zalo|doi zalo)\b/.test(
+        t
+      ) &&
+        /\b(chuyen|ck|vay|muon|gui bill|tai khoan.*ban|tai khoan moi)\b/.test(
           t
         )),
   },
@@ -211,7 +223,7 @@ const HEURISTIC_SPECS: readonly HeuristicPatternSpec[] = [
     weight: 25,
     detail: "Applies short deadline, freeze threat, or secrecy pressure",
     match: (t) =>
-      /\b(trong \d+ phut|ngay lap tuc|khan cap|gap lam|vay gap|chuyen gap|can gap|chuyen ngay|phong toa|khoa tai khoan|cuong che|giu bi mat|khong duoc noi)\b/.test(
+      /\b(trong \d+ phut|ngay lap tuc|khan cap|gap lam|vay gap|chuyen gap|can gap|chuyen ngay|phong toa|khoa tai khoan|cuong che|giu bi mat|khong duoc noi|dung noi voi|dung bao cho)\b/.test(
         t
       ),
   },
@@ -624,7 +636,7 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     parsedQr.amountVnd !== null &&
     parsedQr.amountVnd > 0 &&
     input.amountVnd !== undefined &&
-    input.amountVnd > 0
+    input.amountVnd >= 0
   ) {
     const qrAmountRounded = Math.round(parsedQr.amountVnd);
     const checkoutAmountRounded = Math.round(input.amountVnd);

@@ -64,6 +64,7 @@ Mã nguồn nghiệp vụ (`src/lib/core/*`, `src/lib/db/*`, `src/app/api/*`, `s
 | `OPS_ACCESS_CODE` | **Bắt buộc** | Passcode đăng nhập `/workspace` trên production (bị trống ở prod trả fail-closed `503`; dev/test cho phép 1-click). |
 | `OPS_SESSION_SECRET` | Khuyến nghị | Khóa ký cookie `tinpay_ops_session` tách biệt khỏi `IOC_HMAC_SECRET` (fallback sang `IOC_HMAC_SECRET` nếu bỏ trống). |
 | `NEXT_PUBLIC_APP_NAME` | Tùy chọn | Tên hiển thị công khai (`Tin Pay`). |
+| `NEXT_PUBLIC_SITE_URL` | Tùy chọn | URL canonical cho `metadataBase` / OpenGraph (tự fallback sang `VERCEL_PROJECT_PRODUCTION_URL` -> `VERCEL_URL` -> `http://localhost:3000`). |
 
 ### Quy trình Khởi tạo & Kiểm chứng
 
@@ -81,10 +82,11 @@ npx.cmd drizzle-kit migrate
 # 4. Chạy dev server, sau đó mở /workspace bấm "Nạp Seed (35 GD + 3 Rule)"
 npm.cmd run dev
 
-# 5. Kiểm thử tự động, kiểm tra kiểu, build production & quét lộ bí mật
+# 5. Kiểm thử tự động, benchmark 74 ca (Tier 1), kiểm tra kiểu, build production & quét lộ bí mật
 npm.cmd run lint
 npx.cmd tsc --noEmit
 npm.cmd test
+.\node_modules\.bin\tsx.cmd scripts/eval-golden.ts --mode=tier1 --dataset=all
 npm.cmd run build
 gitleaks detect --source . -v
 ```
