@@ -44,20 +44,180 @@ function resolveOpsSessionPepper(options?: {
   return DEV_ONLY_SESSION_FALLBACK_PEPPER;
 }
 
+export interface OpsPasscodeEntry {
+  label: string | null;
+  code: string;
+}
+
+/**
+ * Parses `OPS_ACCESS_CODE` supporting either a single code or comma-separated `label:code` pairs.
+ * Entries without a non-empty secret code (e.g., `"MoMo Judge:"`) are dropped fail-closed.
+ */
+export function parseOpsPasscodeEntries(expected: string): OpsPasscodeEntry[] {
+  if (!expected) {
+    return [];
+  }
+
+  const entries: OpsPasscodeEntry[] = [];
+  for (const rawItem of expected.split(",")) {
+    const item = rawItem.trim();
+    if (!item) continue;
+
+    const colonIdx = item.indexOf(":");
+    if (colonIdx >= 0) {
+      const rawLabel = item.slice(0, colonIdx).trim().slice(0, 64);
+      const code = item.slice(colonIdx + 1).trim();
+      if (code.length > 0) {
+        entries.push({
+          label: rawLabel.length > 0 ? rawLabel : null,
+          code,
+        });
+      }
+    } else if (item.length > 0) {
+      entries.push({
+        label: null,
+        code: item,
+      });
+    }
+  }
+
+  return entries;
+}
+
+/**
+ * Constant-time SHA-256 verification across all configured passcode entries.
+ * Never breaks early so timing does not leak which passcode slot matched.
+ */
+export function matchOpsPasscode(
+  provided: string,
+  expected: string
+): { matched: boolean; label: string | null } {
+  if (!provided || !expected) {
+    return { matched: false, label: null };
+  }
+
+  const entries = parseOpsPasscodeEntries(expected);
+  if (entries.length === 0) {
+    return { matched: false, label: null };
+  }
+
+  const providedDigest = createHash("sha256").update(provided, "utf8").digest();
+  let matched = false;
+  let matchedLabel: string | null = null;
+
+  for (const entry of entries) {
+    const expectedDigest = createHash("sha256")
+      .update(entry.code, "utf8")
+      .digest();
+    const isEqual = timingSafeEqual(providedDigest, expectedDigest);
+    if (isEqual && !matched) {
+      matched = true;
+      matchedLabel = entry.label;
+    }
+  }
+
+  return { matched, label: matchedLabel };
+}
+
 /**
  * Constant-time SHA-256 verification of the Fraud Ops workspace passcode.
  */
 export function verifyOpsPasscode(provided: string, expected: string): boolean {
-  if (!provided || !expected) {
+  return matchOpsPasscode(provided, expected).matched;
+}
+
+/**
+ * Pseudonymizes client IPs for audit logs via HMAC-SHA256 (falls back to SHA-256 if no prod pepper).
+ * Never returns the raw IP or throws.
+ */
+export function hashAuditIp(
+  ip: string,
+  options?: { secret?: string; nodeEnv?: string }
+): string {
+  const normalizedIp = ip.trim() || "unknown";
+  const payload = `audit_ip:${normalizedIp}`;
+  try {
+    const pepper = resolveOpsSessionPepper(options);
+    return createHmac("sha256", pepper).update(payload, "utf8").digest("hex");
+  } catch {
+    return createHash("sha256").update(payload, "utf8").digest("hex");
+  }
+}
+
+/**
+ * Zero-SSRF allowlist for Discord ops login webhooks.
+ * Permits only HTTPS `discord.com` or `discordapp.com` `/api/webhooks/...` endpoints.
+ */
+export function isAllowedOpsWebhookUrl(
+  rawUrl: string | undefined
+): string | null {
+  const trimmed = rawUrl?.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return null;
+  }
+
+  if (parsed.protocol !== "https:") {
+    return null;
+  }
+  if (
+    parsed.hostname !== "discord.com" &&
+    parsed.hostname !== "discordapp.com"
+  ) {
+    return null;
+  }
+  if (parsed.username || parsed.password || parsed.port) {
+    return null;
+  }
+  if (
+    !parsed.pathname.startsWith("/api/webhooks/") ||
+    parsed.pathname.length <= "/api/webhooks/".length
+  ) {
+    return null;
+  }
+
+  return parsed.href;
+}
+
+/**
+ * Dispatches a non-blocking Discord webhook alert for Fraud Ops login events.
+ * Strictly fails open (never throws) and excludes secrets/raw IPs.
+ */
+export async function sendOpsLoginWebhook(params: {
+  webhookUrl?: string;
+  eventType: "login_success" | "login_failed" | "logout";
+  actorLabel: string;
+  ipHashPrefix: string;
+  occurredAtIso: string;
+}): Promise<boolean> {
+  const allowedUrl = isAllowedOpsWebhookUrl(params.webhookUrl);
+  if (!allowedUrl) {
     return false;
   }
-  const providedDigest = createHash("sha256")
-    .update(provided, "utf8")
-    .digest();
-  const expectedDigest = createHash("sha256")
-    .update(expected, "utf8")
-    .digest();
-  return timingSafeEqual(providedDigest, expectedDigest);
+
+  const safeActor = params.actorLabel.trim().slice(0, 64) || "unknown";
+  const safeIpPrefix = params.ipHashPrefix.slice(0, 12);
+  const content = `[Tin Pay Fraud Ops] event=${params.eventType} actor=${safeActor} ipHash=${safeIpPrefix} at=${params.occurredAtIso}`;
+
+  try {
+    const res = await fetch(allowedUrl, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ content }),
+      signal: AbortSignal.timeout(2_500),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }
 
 /**

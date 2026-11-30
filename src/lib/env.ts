@@ -10,6 +10,7 @@ const serverEnvSchema = z.object({
   IOC_HMAC_SECRET: z.string().min(1).optional(),
   OPS_ACCESS_CODE: z.string().min(1).optional(),
   OPS_SESSION_SECRET: z.string().min(1).optional(),
+  OPS_LOGIN_WEBHOOK_URL: z.string().min(1).optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -42,6 +43,9 @@ export function getServerEnv(
     IOC_HMAC_SECRET: normalizeOptionalEnvValue(source.IOC_HMAC_SECRET),
     OPS_ACCESS_CODE: normalizeOptionalEnvValue(source.OPS_ACCESS_CODE),
     OPS_SESSION_SECRET: normalizeOptionalEnvValue(source.OPS_SESSION_SECRET),
+    OPS_LOGIN_WEBHOOK_URL: normalizeOptionalEnvValue(
+      source.OPS_LOGIN_WEBHOOK_URL
+    ),
     NODE_ENV: normalizeOptionalEnvValue(source.NODE_ENV),
   });
 }

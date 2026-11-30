@@ -61,8 +61,9 @@ Mã nguồn nghiệp vụ (`src/lib/core/*`, `src/lib/db/*`, `src/app/api/*`, `s
 | `GEMINI_FALLBACK_MODEL` | Tùy chọn | Mặc định `gemini-3.1-flash-lite`. |
 | `HEALTHCHECK_TOKEN` | Có | Token truyền qua header `x-health-token` để mở khóa `GET /api/health?deep=1` trên production. |
 | `IOC_HMAC_SECRET` | **Bắt buộc** | Pepper bí mật `HMAC-SHA256` ẩn danh STK/SĐT trong `case_iocs` & `fraud_rules` (fail-closed `503` nếu thiếu ở prod). |
-| `OPS_ACCESS_CODE` | **Bắt buộc** | Passcode đăng nhập `/workspace` trên production (bị trống ở prod trả fail-closed `503`; dev/test cho phép 1-click). |
+| `OPS_ACCESS_CODE` | **Bắt buộc** | Passcode đăng nhập `/workspace` trên production (hỗ trợ 1 mã đơn hoặc nhiều mã `label:code` cách nhau bởi `,`, vd `TinPay Team:TeamPass!,MoMo Judge:MoMoJudge2026!`; không dùng `,`/`:` trong mật khẩu; trống ở prod trả `503`). |
 | `OPS_SESSION_SECRET` | Khuyến nghị | Khóa ký cookie `tinpay_ops_session` tách biệt khỏi `IOC_HMAC_SECRET` (fallback sang `IOC_HMAC_SECRET` nếu bỏ trống). |
+| `OPS_LOGIN_WEBHOOK_URL` | Tùy chọn | Discord Webhook URL cảnh báo đăng nhập `/workspace` (chỉ nhận `https://discord.com/api/webhooks/...` hoặc `https://discordapp.com/api/webhooks/...`). |
 | `NEXT_PUBLIC_APP_NAME` | Tùy chọn | Tên hiển thị công khai (`Tin Pay`). |
 | `NEXT_PUBLIC_SITE_URL` | Tùy chọn | URL canonical cho `metadataBase` / OpenGraph (tự fallback sang `VERCEL_PROJECT_PRODUCTION_URL` -> `VERCEL_URL` -> `http://localhost:3000`). |
 

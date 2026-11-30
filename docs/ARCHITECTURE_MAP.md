@@ -10,7 +10,7 @@ Tài liệu đối chiếu nhanh kiến trúc thật của mã nguồn sau Slice
 flowchart LR
   U["User Browser (Surface 1 /)"] --> C["Client Pre-Check (zxing-wasm self-hosted + Canvas <= 600KB)"]
   C -->|"POST /api/analyze"| API1["Analyze Route (Tier 1 + Gemini Circuit Breaker)"]
-  API1 -->|"1. Fresh SELECT active rules (Zero RAM Cache)"| DB[("PostgreSQL / Neon Serverless (4 Tables)")]
+  API1 -->|"1. Fresh SELECT active rules (Zero RAM Cache)"| DB[("PostgreSQL / Neon Serverless (5 Tables)")]
   API1 -->|"2. Mask PII & Strip URL ?query/#frag -> INSERT"| DB
   U -->|"Escalate Case (POST /api/cases/id/escalate)"| DB
   OPS["Fraud Ops Analyst (/workspace)"] -->|"Auth Passcode + HMAC Cookie + Origin CSRF"| API2["Workspace APIs (overview/seed/backtest/approve)"]
@@ -21,7 +21,7 @@ flowchart LR
 
 ---
 
-## 2. Cơ Sở Dữ Liệu PostgreSQL — 4 Bảng Chuẩn Hóa (`src/lib/db/schema.ts`)
+## 2. Cơ Sở Dữ Liệu PostgreSQL — 5 Bảng Chuẩn Hóa (`src/lib/db/schema.ts`)
 
 > **Ràng buộc Driver (`AppDb`):** `src/lib/db/client.ts` xuất `AppDb = Omit<NeonHttpDatabase<typeof schema> | NodePgDatabase<typeof schema>, "transaction">`. Tuyệt đối không dùng `.transaction()`; toàn bộ queries chạy tuần tự qua Drizzle trên Neon HTTP hoặc `pg` Pool local.
 
@@ -31,6 +31,7 @@ flowchart LR
 | **`case_iocs`** | Chuẩn hóa thực thể IOC liên kết Case <-> Graph: `id`, `case_id (FK scan_cases CASCADE)`, `entity_type (bank_account\|bank_bin\|domain\|phone\|scam_pattern)`, `entity_key`, `entity_display`, `created_at` | `case_iocs_case_entity_uniq (case_id, entity_type, entity_key)` + `case_iocs_entity_lookup_idx` | `bank_account` & `phone` băm bằng `HMAC-SHA256` 64 hex (`IOC_HMAC_SECRET`, fail-closed ở production) trong `entity_key`; `entity_display` chỉ chứa chuỗi đã mask (vd `VCB · ****7890`). |
 | **`fraud_rules`** | Luật phát hiện gian lận: `id`, `name`, `status (draft\|active\|archived)`, `pattern_type (7 loại)`, `pattern_value`, `action (WARN\|COOLING_OFF\|BLOCK)`, `source_case_id (FK SET NULL)`, `backtest_summary (jsonb)`, `approved_by`, `approved_at`, `created_at` | `fraud_rules_status_idx (status)` + `fraud_rules_source_case_idx` | `bank_account_hmac` / `phone_hmac` lưu đúng 64-char hex HMAC; `domain` / `domain_keyword` / `scam_pattern` / `qr_purpose_keyword` / `bank_bin` lưu giá trị chuẩn hóa không chứa PII. |
 | **`historical_transactions`** | Tập giao dịch lịch sử cho Historical Backtest (`35` mẫu seed: `20` sạch + `15` lừa đảo `5` nhóm): `id`, `tx_ref (unique)`, `is_scam`, `category`, `amount_vnd (bigint)`, `bank_bin`, `account_key_hmac`, `account_display_masked`, `domain`, `raw_signals (jsonb)`, `created_at` | `tx_ref` unique + `historical_tx_is_scam_idx (is_scam)` | Chỉ chứa dữ liệu tổng hợp ẩn danh (`account_key_hmac`, `account_display_masked`, `phoneKeyHmac`, `phoneDisplayMasked`), không có PII thật. |
+| **`ops_audit_logs`** | Nhật ký kiểm toán phiên đăng nhập Surface 2 (`/workspace`): `id (uuid PK)`, `event_type (ops_audit_event_type: login_success\|login_failed\|logout)`, `actor_label`, `ip_hash`, `user_agent`, `success`, `created_at` | `ops_audit_logs_created_idx (created_at)` + `ops_audit_logs_actor_idx (actor_label)` | Không bao giờ lưu IP thô hay passcode: `ip_hash` băm bằng `HMAC-SHA256` (`hashAuditIp`); `user_agent` cắt trần `<= 200` ký tự; ghi fail-open không chặn đăng nhập khi DB lỗi. |
 
 ---
 
@@ -43,7 +44,7 @@ Mọi response nhạy cảm/động đều đặt `export const dynamic = "force
 | **`/api/health`** | `GET` | Công khai cho liveness; `?deep=1` ở `production` bắt buộc `x-health-token` khớp `HEALTHCHECK_TOKEN` | Không | N/A | Liveness 0-CU (`idle_skipped`) và DB probe có kiểm soát khi `?deep=1`. |
 | **`/api/analyze`** | `POST` | Công khai (validate MIME + magic bytes + `MAX_IMAGE_BASE64_CHARS`, `maxDuration = 60`) | `15 / 60s` | N/A | Truy vấn active rules từ Postgres, chạy Tầng 1 Deterministic (Cross-Modal + Noisy-OR Fusion) + Tầng 2 Gemini Circuit Breaker (luôn `HTTP 200` khi input hợp lệ; `503 SERVICE_MISCONFIGURED` nếu prod thiếu `IOC_HMAC_SECRET`), đo `latencyBreakdown` 4 mốc, lưu `scan_cases` + `case_iocs`. |
 | **`/api/cases/[id]/escalate`** | `POST` | Công khai theo `UUID` hợp lệ | `15 / 60s` | N/A | Chuyển ca `open -> escalated` từ Surface 1 (409 nếu đã `resolved`, idempotent nếu đã `escalated`). |
-| **`/api/workspace/session`** | `GET`, `POST`, `DELETE` | `GET`: đọc cookie; `POST`: kiểm tra `OPS_ACCESS_CODE` bằng SHA-256 + `timingSafeEqual` (fail-closed `503` nếu prod thiếu; 1-click ở dev/test) | `POST: 15 / 60s` | **`403 INVALID_ORIGIN`** trên `POST` & `DELETE` | Kiểm tra `passcodeRequired`, cấp/xóa cookie `tinpay_ops_session` (`HttpOnly; SameSite=Lax; Path=/`, ký HMAC bằng `OPS_SESSION_SECRET \|\| IOC_HMAC_SECRET`). |
+| **`/api/workspace/session`** | `GET`, `POST`, `DELETE` | `GET`: đọc cookie; `POST`: kiểm tra `OPS_ACCESS_CODE` (`label:code` hoặc mã đơn) duyệt toàn bộ bằng SHA-256 + `timingSafeEqual` (fail-closed `503` nếu rỗng/thiếu ở prod; gán `session.sub = entry.label` chống spoofing) | `POST: 15 / 60s` | **`403 INVALID_ORIGIN`** trên `POST` & `DELETE` | Kiểm tra `passcodeRequired`, cấp/xóa cookie `tinpay_ops_session`, ghi audit `ops_audit_logs` + `console.info` + optional Discord webhook qua `after()`. |
 | **`/api/workspace/overview`** | `GET` | `401 UNAUTHORIZED` (`tinpay_ops_session`) | `60 / 60s` | N/A | Trả snapshot hàng đợi ca, bảng rules (sort `approved_at DESC NULLS LAST`), thống kê và dữ liệu `FraudEntityGraphData`. |
 | **`/api/workspace/seed`** | `POST` | `401 UNAUTHORIZED` | `10 / 60s` | **`403 INVALID_ORIGIN`** | Nạp idempotent tập dữ liệu seed (`35` giao dịch lịch sử + `3` rule khởi tạo). |
 | **`/api/workspace/rules/backtest`** | `POST` | `401 UNAUTHORIZED` (`maxDuration = 60`) | `20 / 60s` | **`403 INVALID_ORIGIN`** | Trích ứng viên rule từ ca `caseId` hoặc rule tùy chỉnh, chạy `runHistoricalBacktest()` và gọi `GEMINI_PRIMARY_MODEL` (`7s` timeout, fallback deterministic). |
@@ -64,7 +65,7 @@ Mọi response nhạy cảm/động đều đặt `export const dynamic = "force
   - `src/lib/core/backtest.ts`: Replay rule ứng viên trên `historical_transactions` tính `caughtScams`, `newlyCaughtScams`, `falsePositives`, `falsePositiveRate`, `precision`, `recall`.
   - `src/lib/core/entity-graph.ts`: `buildFraudEntityGraph()` dựng đồ thị 3 cột Case ↔ High-Precision Hub IOC (`bank_account`/`phone`/`domain` có `degree >= 2`) ↔ Leaf/Context IOC (`bank_bin`/`scam_pattern`, `isHub = false`) và chạy **BFS Connected Components** xuất `campaigns: FraudCampaignCluster[]` kèm `pivotIoc` không lộ PII.
   - `src/lib/core/rule-proposer.ts`: Trích 1–3 ứng viên (`entityKey` HMAC cho account/phone; `entityDisplay` cho domain/pattern), chấm backtest, gọi Gemini advisory (`7s`), ép `recommendedIndex = -1` nếu ca gốc `ALLOW`.
-  - `src/lib/core/ops-session.ts` & `src/lib/core/rate-limit.ts`: Ký/xác thực `tinpay_ops_session` HMAC-SHA256, `verifyOpsPasscode()`, `isTrustedOrigin()`, và in-memory sliding-window rate limiter.
+  - `src/lib/core/ops-session.ts` & `src/lib/core/rate-limit.ts`: Ký/xác thực `tinpay_ops_session` HMAC-SHA256, `parseOpsPasscodeEntries()`, `matchOpsPasscode()` (so sánh constant-time toàn bộ `entries`), `hashAuditIp()`, `isAllowedOpsWebhookUrl()` (Zero-SSRF Discord only), `sendOpsLoginWebhook()`, `isTrustedOrigin()`, và sliding-window rate limiter.
 - **Tài nguyên Client & Browser (`src/lib/client/` & `public/`):**
   - `public/wasm/zxing_reader.wasm`: Binary WASM self-hosted giải mã QR local không qua CDN.
   - `src/lib/client/qr-and-image.ts`: Chặn `<= 15MB`, chạy `zxing-wasm` trên ảnh gốc trước khi nén `<canvas>` (`<= 1024x1280`, passthrough `<= 350KB`, trần `<= 600KB`).

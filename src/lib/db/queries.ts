@@ -10,17 +10,20 @@ import {
   caseIocs,
   fraudRules,
   historicalTransactions,
+  opsAuditLogs,
   scanCases,
   type BacktestSummaryJson,
   type CaseStatus,
   type EvidenceBundleJson,
   type FallbackMode,
   type FraudRuleRow,
+  type OpsAuditEventType,
   type RuleAction,
   type RulePatternType,
   type VerdictLevel,
 } from "@/lib/db/schema";
 import { buildSeedDataset } from "@/lib/db/seed-data";
+import { getServerEnv } from "@/lib/env";
 
 export interface PersistScanCaseParams {
   maskedInputSummary: string;
@@ -646,4 +649,42 @@ export async function resolveScanCase(
     status: "resolved",
     alreadyResolved: false,
   };
+}
+
+/**
+ * Records a Surface 2 Fraud Ops authentication audit entry (`ops_audit_logs`).
+ * Fails open (`false`) when `DATABASE_URL` is absent or DB write fails so login never blocks.
+ */
+export async function recordOpsAuditLog(
+  params: {
+    eventType: OpsAuditEventType;
+    actorLabel: string;
+    ipHash: string;
+    userAgent?: string | null;
+    success: boolean;
+  },
+  db?: AppDb
+): Promise<boolean> {
+  if (!db && !getServerEnv().DATABASE_URL) {
+    return false;
+  }
+
+  const targetDb = db ?? getDb();
+  const safeActorLabel = params.actorLabel.trim().slice(0, 64) || "unknown";
+  const safeUserAgent = params.userAgent
+    ? params.userAgent.trim().slice(0, 200) || null
+    : null;
+
+  try {
+    await targetDb.insert(opsAuditLogs).values({
+      eventType: params.eventType,
+      actorLabel: safeActorLabel,
+      ipHash: params.ipHash,
+      userAgent: safeUserAgent,
+      success: params.success,
+    });
+    return true;
+  } catch {
+    return false;
+  }
 }

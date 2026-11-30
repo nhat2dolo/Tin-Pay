@@ -23,8 +23,12 @@ import {
   buildOpsSessionSetCookieHeader,
   createOpsSessionToken,
   getOpsSessionFromRequest,
+  hashAuditIp,
+  isAllowedOpsWebhookUrl,
   isTrustedOrigin,
+  matchOpsPasscode,
   OPS_SESSION_COOKIE_NAME,
+  parseOpsPasscodeEntries,
   verifyOpsPasscode,
   verifyOpsSessionToken,
 } from "@/lib/core/ops-session";
@@ -38,7 +42,7 @@ import {
   PROPOSER_GEMINI_TIMEOUT_MS,
   validateRulePatternValue,
 } from "@/lib/core/rule-proposer";
-import type { FraudRuleRow } from "@/lib/db/schema";
+import type { FraudRuleRow, OpsAuditEventType } from "@/lib/db/schema";
 import { buildSeedDataset } from "@/lib/db/seed-data";
 
 const { mockGenerateContent, inMemoryStore } = vi.hoisted(() => ({
@@ -47,6 +51,14 @@ const { mockGenerateContent, inMemoryStore } = vi.hoisted(() => ({
     cases: new Map<string, WorkspaceCaseWithIocs>(),
     rules: new Map<string, FraudRuleRow>(),
     historicalTxs: [] as HistoricalTransactionInput[],
+    auditLogs: [] as Array<{
+      eventType: OpsAuditEventType;
+      actorLabel: string;
+      ipHash: string;
+      userAgent: string | null;
+      success: boolean;
+      createdAt: Date;
+    }>,
     caseCounter: 0,
     ruleCounter: 0,
   },
@@ -261,6 +273,17 @@ vi.mock("@/lib/db/queries", () => {
         alreadyResolved,
       };
     }),
+    recordOpsAuditLog: vi.fn(async (params) => {
+      inMemoryStore.auditLogs.push({
+        eventType: params.eventType,
+        actorLabel: params.actorLabel,
+        ipHash: params.ipHash,
+        userAgent: params.userAgent ?? null,
+        success: params.success,
+        createdAt: new Date(),
+      });
+      return true;
+    }),
   };
 });
 
@@ -288,6 +311,7 @@ beforeEach(() => {
   mockGenerateContent.mockReset();
   inMemoryStore.cases.clear();
   inMemoryStore.rules.clear();
+  inMemoryStore.auditLogs = [];
   inMemoryStore.caseCounter = 0;
   inMemoryStore.ruleCounter = 0;
 
@@ -1377,5 +1401,191 @@ describe("Slice 4A.2 — Weighted Fraud Ring / BFS Campaign Clustering", () => {
         degree: 3,
       },
     });
+  });
+});
+
+describe("Slice 4B.2 — Multi-Passcode & Ops Login Audit Trail", () => {
+  it("resolves server-side label identity (anti-spoofing), fails closed on empty entries, records hashed-IP audit trail, and enforces Zero-SSRF Discord webhooks", async () => {
+    const envMap = process.env as Record<string, string | undefined>;
+    const prevAccess = envMap.OPS_ACCESS_CODE;
+    const prevSessSecret = envMap.OPS_SESSION_SECRET;
+    const prevWebhook = envMap.OPS_LOGIN_WEBHOOK_URL;
+    const prevIocSecret = envMap.IOC_HMAC_SECRET;
+    const prevNodeEnv = envMap.NODE_ENV;
+
+    vi.spyOn(console, "info").mockImplementation(() => {});
+
+    try {
+      envMap.OPS_SESSION_SECRET = "slice4b2-session-secret";
+      envMap.IOC_HMAC_SECRET = "slice4b2-ioc-secret";
+      envMap.OPS_ACCESS_CODE = "TinPay Team:Team-94x!,MoMo Judge:MoMo-2026!";
+
+      // 1. Multi-passcode parsing & constant-time match
+      const entries = parseOpsPasscodeEntries(envMap.OPS_ACCESS_CODE);
+      expect(entries).toEqual([
+        { label: "TinPay Team", code: "Team-94x!" },
+        { label: "MoMo Judge", code: "MoMo-2026!" },
+      ]);
+      expect(matchOpsPasscode("MoMo-2026!", envMap.OPS_ACCESS_CODE)).toEqual({
+        matched: true,
+        label: "MoMo Judge",
+      });
+      expect(verifyOpsPasscode("Team-94x!", envMap.OPS_ACCESS_CODE)).toBe(true);
+
+      // 2. Login as MoMo Judge assigns session.sub === "MoMo Judge"
+      const judgeLoginRes = await sessionPost(
+        new Request("http://localhost/api/workspace/session", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": "203.0.113.10",
+            "user-agent": "Vitest-Judge/1.0",
+          },
+          body: JSON.stringify({
+            passcode: "MoMo-2026!",
+            analystName: "Custom Name",
+          }),
+        })
+      );
+      expect(judgeLoginRes.status).toBe(200);
+      const judgeBody = (await judgeLoginRes.json()) as {
+        authenticated: boolean;
+        session: { sub: string } | null;
+      };
+      expect(judgeBody.authenticated).toBe(true);
+      expect(judgeBody.session?.sub).toBe("MoMo Judge");
+
+      // 3. Anti-spoofing: Team code with spoofed analystName="MoMo Judge" still forces "TinPay Team"
+      const teamLoginRes = await sessionPost(
+        new Request("http://localhost/api/workspace/session", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": "203.0.113.11",
+          },
+          body: JSON.stringify({
+            passcode: "Team-94x!",
+            analystName: "MoMo Judge",
+          }),
+        })
+      );
+      expect(teamLoginRes.status).toBe(200);
+      const teamBody = (await teamLoginRes.json()) as {
+        session: { sub: string } | null;
+      };
+      expect(teamBody.session?.sub).toBe("TinPay Team");
+      const teamCookie = extractCookieValue(
+        teamLoginRes.headers.get("set-cookie")
+      );
+
+      // 4. Failed login records login_failed with actorLabel "unknown" & raw IP never stored
+      const failedRes = await sessionPost(
+        new Request("http://localhost/api/workspace/session", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": "203.0.113.99",
+          },
+          body: JSON.stringify({ passcode: "wrong-passcode" }),
+        })
+      );
+      expect(failedRes.status).toBe(401);
+
+      // 5. Logout on DELETE records logout event for authenticated actor
+      const logoutRes = await sessionDelete(
+        new Request("http://localhost/api/workspace/session", {
+          method: "DELETE",
+          headers: {
+            cookie: teamCookie,
+            "x-real-ip": "203.0.113.11",
+          },
+        })
+      );
+      expect(logoutRes.status).toBe(200);
+
+      expect(inMemoryStore.auditLogs.map((l) => l.eventType)).toEqual([
+        "login_success",
+        "login_success",
+        "login_failed",
+        "logout",
+      ]);
+      expect(inMemoryStore.auditLogs[0]).toMatchObject({
+        eventType: "login_success",
+        actorLabel: "MoMo Judge",
+        success: true,
+        userAgent: "Vitest-Judge/1.0",
+      });
+      expect(inMemoryStore.auditLogs[0]?.ipHash).toMatch(/^[0-9a-f]{64}$/);
+      expect(inMemoryStore.auditLogs[0]?.ipHash).toBe(
+        hashAuditIp("203.0.113.10")
+      );
+      expect(JSON.stringify(inMemoryStore.auditLogs)).not.toContain(
+        "203.0.113.10"
+      );
+      expect(JSON.stringify(inMemoryStore.auditLogs)).not.toContain(
+        "203.0.113.99"
+      );
+      expect(inMemoryStore.auditLogs[2]).toMatchObject({
+        eventType: "login_failed",
+        actorLabel: "unknown",
+        success: false,
+      });
+      expect(inMemoryStore.auditLogs[3]).toMatchObject({
+        eventType: "logout",
+        actorLabel: "TinPay Team",
+        success: true,
+      });
+
+      // 6. Malformed/empty entries fail closed (never match empty passcode, 503 in prod)
+      expect(parseOpsPasscodeEntries("MoMo Judge:, ,")).toEqual([]);
+      expect(matchOpsPasscode("", "MoMo Judge:, ,")).toEqual({
+        matched: false,
+        label: null,
+      });
+      envMap.OPS_ACCESS_CODE = "MoMo Judge:, ,";
+      envMap.NODE_ENV = "production";
+      const malformedProdRes = await sessionPost(
+        new Request("https://tinpay.vercel.app/api/workspace/session", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": "203.0.113.77",
+          },
+          body: JSON.stringify({ passcode: "anything" }),
+        })
+      );
+      expect(malformedProdRes.status).toBe(503);
+      expect(await malformedProdRes.json()).toEqual({
+        error: "OPS_ACCESS_CODE_UNCONFIGURED",
+      });
+
+      // 7. Zero-SSRF Discord webhook allowlist
+      expect(
+        isAllowedOpsWebhookUrl("https://discord.com/api/webhooks/123/abc")
+      ).toBe("https://discord.com/api/webhooks/123/abc");
+      expect(
+        isAllowedOpsWebhookUrl("https://discordapp.com/api/webhooks/123/abc")
+      ).toBe("https://discordapp.com/api/webhooks/123/abc");
+      expect(
+        isAllowedOpsWebhookUrl("http://discord.com/api/webhooks/123/abc")
+      ).toBeNull();
+      expect(
+        isAllowedOpsWebhookUrl("https://169.254.169.254/latest")
+      ).toBeNull();
+      expect(
+        isAllowedOpsWebhookUrl("https://evil.com/api/webhooks/123")
+      ).toBeNull();
+    } finally {
+      if (prevAccess === undefined) delete envMap.OPS_ACCESS_CODE;
+      else envMap.OPS_ACCESS_CODE = prevAccess;
+      if (prevSessSecret === undefined) delete envMap.OPS_SESSION_SECRET;
+      else envMap.OPS_SESSION_SECRET = prevSessSecret;
+      if (prevWebhook === undefined) delete envMap.OPS_LOGIN_WEBHOOK_URL;
+      else envMap.OPS_LOGIN_WEBHOOK_URL = prevWebhook;
+      if (prevIocSecret === undefined) delete envMap.IOC_HMAC_SECRET;
+      else envMap.IOC_HMAC_SECRET = prevIocSecret;
+      if (prevNodeEnv === undefined) delete envMap.NODE_ENV;
+      else envMap.NODE_ENV = prevNodeEnv;
+    }
   });
 });

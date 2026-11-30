@@ -61,6 +61,12 @@ export const rulePatternTypeEnum = pgEnum("rule_pattern_type", [
   "qr_purpose_keyword",
 ]);
 
+export const opsAuditEventTypeEnum = pgEnum("ops_audit_event_type", [
+  "login_success",
+  "login_failed",
+  "logout",
+]);
+
 export type VerdictLevel = (typeof verdictLevelEnum.enumValues)[number];
 export type FallbackMode = (typeof fallbackModeEnum.enumValues)[number];
 export type CaseStatus = (typeof caseStatusEnum.enumValues)[number];
@@ -68,6 +74,8 @@ export type IocEntityType = (typeof iocEntityTypeEnum.enumValues)[number];
 export type RuleStatus = (typeof ruleStatusEnum.enumValues)[number];
 export type RuleAction = (typeof ruleActionEnum.enumValues)[number];
 export type RulePatternType = (typeof rulePatternTypeEnum.enumValues)[number];
+export type OpsAuditEventType =
+  (typeof opsAuditEventTypeEnum.enumValues)[number];
 
 export interface EvidenceUrlSignalJson {
   rawUrl: string;
@@ -250,6 +258,28 @@ export const historicalTransactions = pgTable(
   (t) => [index("historical_tx_is_scam_idx").on(t.isScam)]
 );
 
+/**
+ * Audit trail for Surface 2 Fraud Ops authentication lifecycle (zero raw IPs, zero passcodes).
+ */
+export const opsAuditLogs = pgTable(
+  "ops_audit_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventType: opsAuditEventTypeEnum("event_type").notNull(),
+    actorLabel: text("actor_label").notNull(),
+    ipHash: text("ip_hash").notNull(),
+    userAgent: text("user_agent"),
+    success: boolean("success").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (t) => [
+    index("ops_audit_logs_created_idx").on(t.createdAt),
+    index("ops_audit_logs_actor_idx").on(t.actorLabel),
+  ]
+);
+
 export type ScanCaseRow = typeof scanCases.$inferSelect;
 export type NewScanCaseRow = typeof scanCases.$inferInsert;
 export type CaseIocRow = typeof caseIocs.$inferSelect;
@@ -260,10 +290,13 @@ export type HistoricalTransactionRow =
   typeof historicalTransactions.$inferSelect;
 export type NewHistoricalTransactionRow =
   typeof historicalTransactions.$inferInsert;
+export type OpsAuditLogRow = typeof opsAuditLogs.$inferSelect;
+export type NewOpsAuditLogRow = typeof opsAuditLogs.$inferInsert;
 
 export const schema = {
   scanCases,
   caseIocs,
   fraudRules,
   historicalTransactions,
+  opsAuditLogs,
 } as const;
