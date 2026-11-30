@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Activity, ArrowRight, Info, ShieldCheck } from "lucide-react";
+import { ArrowRight, Info, ShieldCheck } from "lucide-react";
 import type { DemoScenario } from "@/lib/client/demo-scenarios";
 import { useLocale } from "@/lib/i18n/locale-store";
 import { InputWorkbench } from "@/components/shield/input-workbench";
@@ -177,13 +177,6 @@ export function HomeShell() {
               <span>{t.home.actions.openWorkspace}</span>
               <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
-            <a
-              href="/api/health"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              <Activity className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.home.actions.checkHealth}</span>
-            </a>
           </div>
         </div>
 

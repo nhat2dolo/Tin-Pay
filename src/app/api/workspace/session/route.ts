@@ -5,8 +5,11 @@ import {
   buildOpsSessionSetCookieHeader,
   createOpsSessionToken,
   getOpsSessionFromRequest,
+  isTrustedOrigin,
+  verifyOpsPasscode,
 } from "@/lib/core/ops-session";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
+import { getServerEnv } from "@/lib/env";
 
 export const dynamic = "force-dynamic";
 
@@ -16,20 +19,32 @@ const NO_STORE_HEADERS = {
 
 const CreateSessionSchema = z.object({
   analystName: z.string().trim().min(1).max(64).optional(),
+  passcode: z.string().min(1).max(128).optional(),
 });
 
 export async function GET(request: Request) {
+  const env = getServerEnv();
   const session = getOpsSessionFromRequest(request);
   return NextResponse.json(
     {
       authenticated: session !== null,
       session,
+      passcodeRequired: Boolean(
+        env.OPS_ACCESS_CODE || env.NODE_ENV === "production"
+      ),
     },
     { status: 200, headers: NO_STORE_HEADERS }
   );
 }
 
 export async function POST(request: Request) {
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json(
+      { error: "INVALID_ORIGIN" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const clientIp = extractClientIp(request);
   const rate = checkRateLimit(`ws-session:${clientIp}`, {
     limit: 15,
@@ -76,6 +91,22 @@ export async function POST(request: Request) {
     );
   }
 
+  const env = getServerEnv();
+  if (env.OPS_ACCESS_CODE) {
+    const provided = parsed.data.passcode ?? "";
+    if (!verifyOpsPasscode(provided, env.OPS_ACCESS_CODE)) {
+      return NextResponse.json(
+        { error: "INVALID_PASSCODE" },
+        { status: 401, headers: NO_STORE_HEADERS }
+      );
+    }
+  } else if (env.NODE_ENV === "production") {
+    return NextResponse.json(
+      { error: "OPS_ACCESS_CODE_UNCONFIGURED" },
+      { status: 503, headers: NO_STORE_HEADERS }
+    );
+  }
+
   try {
     const { token, session } = createOpsSessionToken(
       parsed.data.analystName ?? "Analyst Demo"
@@ -84,6 +115,9 @@ export async function POST(request: Request) {
       {
         authenticated: true,
         session,
+        passcodeRequired: Boolean(
+          env.OPS_ACCESS_CODE || env.NODE_ENV === "production"
+        ),
       },
       {
         status: 200,
@@ -101,7 +135,14 @@ export async function POST(request: Request) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: Request) {
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json(
+      { error: "INVALID_ORIGIN" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   return NextResponse.json(
     {
       authenticated: false,

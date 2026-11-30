@@ -1,5 +1,8 @@
 import { NextResponse } from "next/server";
-import { getOpsSessionFromRequest } from "@/lib/core/ops-session";
+import {
+  getOpsSessionFromRequest,
+  isTrustedOrigin,
+} from "@/lib/core/ops-session";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
 import { archiveFraudRule } from "@/lib/db/queries";
 
@@ -16,6 +19,13 @@ export async function POST(
   request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json(
+      { error: "INVALID_ORIGIN" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const session = getOpsSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import {
@@ -51,6 +51,8 @@ export function WorkspaceShell() {
   const [sessionReady, setSessionReady] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [sessionInfo, setSessionInfo] = useState<OpsSession | null>(null);
+  const [passcodeRequired, setPasscodeRequired] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState("");
   const [isSigningIn, setIsSigningIn] = useState(false);
 
   const [overview, setOverview] = useState<WorkspaceOverviewResponse | null>(
@@ -157,6 +159,7 @@ export function WorkspaceShell() {
         if (cancelled) return;
         setAuthenticated(data.authenticated);
         setSessionInfo(data.session);
+        setPasscodeRequired(Boolean(data.passcodeRequired));
         setSessionReady(true);
 
         if (data.authenticated) {
@@ -225,24 +228,52 @@ export function WorkspaceShell() {
     };
   }, [authenticated, isPaused, idlePaused, loadOverview]);
 
-  const handleSignIn = async () => {
+  const handleSignIn = async (event?: FormEvent) => {
+    event?.preventDefault();
     touchActivity();
+    if (passcodeRequired && passcodeInput.trim().length === 0) {
+      setErrorBanner(t.workspace.errors.invalidPasscode);
+      return;
+    }
     setIsSigningIn(true);
     setErrorBanner(null);
 
     try {
+      const payloadBody: { analystName: string; passcode?: string } = {
+        analystName: "Fraud Ops Analyst",
+      };
+      if (passcodeRequired) {
+        payloadBody.passcode = passcodeInput;
+      }
+
       const res = await fetch("/api/workspace/session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ analystName: "Fraud Ops Analyst" }),
+        body: JSON.stringify(payloadBody),
       });
       if (!res.ok) {
-        setErrorBanner(t.workspace.errors.network);
+        const errBody = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (errBody.error === "INVALID_PASSCODE" || res.status === 401) {
+          setErrorBanner(t.workspace.errors.invalidPasscode);
+        } else if (
+          errBody.error === "OPS_ACCESS_CODE_UNCONFIGURED" ||
+          errBody.error === "SESSION_SECRET_UNCONFIGURED" ||
+          res.status === 503
+        ) {
+          setErrorBanner(t.workspace.errors.passcodeUnconfigured);
+        } else if (res.status === 429) {
+          setErrorBanner(t.workspace.errors.rateLimited);
+        } else {
+          setErrorBanner(t.workspace.errors.network);
+        }
         return;
       }
       const data = (await res.json()) as WorkspaceSessionResponse;
       setAuthenticated(data.authenticated);
       setSessionInfo(data.session);
+      setPasscodeInput("");
       setIsPaused(false);
       setIdlePaused(false);
       await loadOverview();
@@ -258,6 +289,7 @@ export function WorkspaceShell() {
     await fetch("/api/workspace/session", { method: "DELETE" }).catch(() => {});
     setAuthenticated(false);
     setSessionInfo(null);
+    setPasscodeInput("");
     setOverview(null);
     setBacktestResult(null);
     setSelectedCaseId(null);
@@ -741,24 +773,49 @@ export function WorkspaceShell() {
           <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">
             {t.workspace.signInBody}
           </p>
-          <button
-            type="button"
-            disabled={isSigningIn}
-            onClick={handleSignIn}
-            className="mt-4 inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
-          >
-            {isSigningIn ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>{t.workspace.signingInButton}</span>
-              </>
-            ) : (
-              <>
-                <LogIn className="h-4 w-4" aria-hidden="true" />
-                <span>{t.workspace.signInButton}</span>
-              </>
+          <form onSubmit={handleSignIn} className="mt-4 max-w-sm space-y-3">
+            {passcodeRequired && (
+              <div>
+                <label
+                  htmlFor="ops-passcode"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  {t.workspace.signInPasscodeLabel}
+                </label>
+                <input
+                  id="ops-passcode"
+                  type="password"
+                  autoComplete="current-password"
+                  value={passcodeInput}
+                  onChange={(e) => setPasscodeInput(e.target.value)}
+                  placeholder={t.workspace.signInPasscodePlaceholder}
+                  required
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none"
+                />
+              </div>
             )}
-          </button>
+            <button
+              type="submit"
+              disabled={isSigningIn}
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            >
+              {isSigningIn ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>{t.workspace.signingInButton}</span>
+                </>
+              ) : (
+                <>
+                  <LogIn className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    {passcodeRequired
+                      ? t.workspace.signInButtonWithPasscode
+                      : t.workspace.signInButton}
+                  </span>
+                </>
+              )}
+            </button>
+          </form>
         </section>
       ) : (
         <>

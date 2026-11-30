@@ -1,7 +1,7 @@
 # CURRENT STATE — Tin Pay (MoMo Tech Contest 2026)
 
-- **Last Updated:** `2026-11-26`
-- **Current Phase:** `Slice 3 + 3.1 Polish Implemented & Verified (79/79 PASS) — Ready to Commit & Start Slice 4 (Golden Eval + Live Deploy)`
+- **Last Updated:** `2026-11-30`
+- **Current Phase:** `Slice 4A.2 (Differentiator Algorithms, 4 Micro-Fixes & Telemetry) + Multi-AI Docs Sync Implemented & Verified (92/92 PASS) — Ready to Commit before Feature Freeze & Proceed to Slice 4B (Golden Eval + Live Deploy)`
 - **Hard Deadlines:** Submission **`2026-12-03 23:59:59`** (Feature Freeze `2026-11-30`), Grand Finals **`2026-12-11`**.
 - **Environment Constraints (`[VERIFIED FACT]`):** Windows 11, `Node v24.15.0`, `npm 11.12.1`; PowerShell ExecutionPolicy blocks `npm.ps1`/`npx.ps1` so **always execute `npm.cmd` and `npx.cmd`**. Local `.env` points to Neon `dev` branch (never read/printed/committed per Zero-Leak).
 
@@ -10,27 +10,36 @@
 - `[IMPLEMENTED]` **Slice 1 + Slice 1.1 (`37/37` base tests, dev DB migrated, committed at `5f0e253`).**
 - `[IMPLEMENTED]` **Slice 2 (`15/15` base tests, committed at `4af30de` / `753a009`).**
 - `[IMPLEMENTED]` **Slice 2.5 Hardening (`+6` tests, tích lũy `69/69`, committed at `e2d9a1f`).**
-- `[IMPLEMENTED]` **Slice 3 + Slice 3.1 Polish (`+10` tests mới so với Slice 2.5, tích lũy `79/79 PASS`, uncommitted working tree):**
-  - `src/lib/core/rule-engine.ts`: Vá Red-Team `000201` CRC bypass (chỉ bỏ phạt `+45 INVALID_CRC` khi `!trimmedQr.startsWith("000201")`; chuỗi `000201` lỗi CRC vẫn phạt `INVALID_CRC` đồng thời quét URL nhúng).
-  - `src/lib/core/gemini-analyzer.ts`: Gate `extractedRecipientName` & `extractedChatSummaryVi/En` theo `Boolean(input.image)` để ca text-only (Demo #2) trả `null` sạch, không hiện nhầm thẻ OCR ảnh.
-  - `src/lib/core/ops-session.ts`: Xác thực phiên chuyên viên Demo `HttpOnly; SameSite=Lax; Path=/` cookie `tinpay_ops_session` ký `HMAC-SHA256` (`timingSafeEqual`, fail-closed ở production nếu thiếu `IOC_HMAC_SECRET`, `0` gói mới).
-  - `src/lib/core/entity-graph.ts`: Hàm thuần `buildFraudEntityGraph()` dựng bố cục 3 cột Case <-> Hub IOC (`degree >= 2`) <-> Leaf IOC cho `@xyflow/react`, Zero-PII-Leak.
-  - `src/lib/core/rule-proposer.ts`: Trích xuất `1–3` ứng viên deterministic (tách `bank_account_hmac`/`phone_hmac` lấy `ioc.entityKey` 64-char hex, `domain`/`scam_pattern` lấy `ioc.entityDisplay` đọc được), gọi `GEMINI_PRIMARY_MODEL` (`gemini-3.5-flash-lite`) timeout `7_000ms` (fallback sạch deterministic), trả `sourceCaseVerdict` & `isCleanSourceCase` (`recommendedIndex = -1` khi ca gốc là `ALLOW`) + nhãn `Zero-Day đích danh · 0% FPR`.
-  - `src/lib/db/queries.ts`: Bổ sung `getWorkspaceSnapshot()` (sắp xếp rule theo `approved_at DESC NULLS LAST` để rule vừa duyệt nổi lên đỉnh Active Rules), `getScanCaseWithIocsById()`, `getHistoricalTransactionsForBacktest()`, `approveFraudRule()`, `archiveFraudRule()`, `resolveScanCase()` 100% dùng `AppDb` không `.transaction()` và 0 server-RAM cache.
-  - `7` API Routes (`/api/workspace/*`): `session` (`GET/POST/DELETE`), `overview` (`GET` khóa `401`), `seed` (`POST`), `rules/backtest` (`POST`), `rules/approve` (`POST` chặn `< 4` ký tự keyword & `HIGH_FALSE_POSITIVE_GUARD` khi `FPR > 10%` trừ khi có xác nhận), `rules/[id]/archive` (`POST`), `cases/[id]/resolve` (`POST`) — đều `Cache-Control: no-store`, rate-limited, Zod v4 `.issues`.
-  - Surface 2 UI 4 tầng High-Density (`src/app/globals.css`, `src/components/workspace-shell.tsx`, `src/components/workspace/*`, `src/lib/i18n/dictionaries.ts` song ngữ `VI | EN`): Khóa `color-scheme: light` + `<ReactFlow forceColorMode="light" fitViewOptions={{ padding: 0.16 }}>` (`Position.Right`/`Left`, `nodesDraggable=false`, `nodesConnectable=false`, `elementsSelectable`), trích 6-digit BIN từ `"MB (970422)"`, tái cấu trúc 4 tầng đưa Entity Graph (`h-[430px]`) full-width ra chính giữa + Inspector bên cạnh + `scrollIntoView` + clear `selectedCaseId` trên Custom Backtest + lazy-load `EntityGraphPanel` bằng `next/dynamic({ ssr: false })` + dịch `loadingSession`.
-- `[VERIFIED FACT]` **Verify Gate Slice 3 + 3.1 (`2026-11-26`):**
+- `[IMPLEMENTED]` **Slice 3 + Slice 3.1 Polish (`+10` tests, tích lũy `79/79`, committed at `8a6cfda`).**
+- `[IMPLEMENTED]` **Slice 4A-Hardening (`+8` tests mới, tích lũy `87/87 PASS`, uncommitted working tree):**
+  - **Production Security (`src/lib/env.ts`, `.env.example`, `src/lib/core/ops-session.ts`, `next.config.ts`, `src/app/api/workspace/**`, `src/app/api/analyze/route.ts`, `src/components/home-shell.tsx`, `src/components/workspace-shell.tsx`, `src/lib/i18n/dictionaries.ts`):**
+    - Bổ sung `OPS_ACCESS_CODE` & `OPS_SESSION_SECRET`; `resolveOpsSessionPepper()` ưu tiên `OPS_SESSION_SECRET` -> fallback `IOC_HMAC_SECRET` -> fail-closed ở `production`. Thêm `verifyOpsPasscode()` (SHA-256 + `timingSafeEqual`) và `isTrustedOrigin()` kiểm tra `Origin` khớp `X-Forwarded-Host` / `Host`.
+    - `/api/workspace/session` trả `passcodeRequired`, kiểm tra passcode (`401 INVALID_PASSCODE`, fail-closed `503 OPS_ACCESS_CODE_UNCONFIGURED` khi `production` thiếu `OPS_ACCESS_CODE`, giữ 1-click ở dev/test); `/workspace` hiện `<input type="password">` khi `passcodeRequired === true`. Khóa CSRF `403 INVALID_ORIGIN` trên tất cả mutation endpoints `/api/workspace/{session,seed,rules/backtest,rules/approve,rules/[id]/archive,cases/[id]/resolve}`.
+    - `POST /api/analyze` ghi nhận `rulesUnavailable`, bọc `evaluateTier1Scan()` trong `try/catch` trả `503 SERVICE_MISCONFIGURED` khi production thiếu `IOC_HMAC_SECRET`, cắt trần `maskedInputSummary <= 1_500`, và cắt `?query`/`#fragment` trong `evidenceBundle.urls[].rawUrl` (`origin + pathname`) trước khi lưu `scan_cases`.
+    - Bổ sung `Content-Security-Policy` trong `next.config.ts` (cho phép `'wasm-unsafe-eval'` cho `zxing_reader.wasm`, chỉ bật `'unsafe-eval'` ngoài production), gỡ nút `<a href="/api/health">` khỏi Surface 1 hero, thêm ghi chú NĐ 13/2023 vào `shield.uploadRules` (`VI | EN`).
+  - **Evasion & Accuracy Hardening (`src/lib/core/gemini-analyzer.ts`, `src/lib/core/vietqr.ts`, `src/lib/core/url-forensics.ts`, `src/lib/core/rule-engine.ts`, `src/lib/core/prompt-guard.ts`):**
+    - `buildFallbackOutput()` nâng ca **image-only** có `tier1.verdict === "ALLOW"` lên tối thiểu **`WARN (30)`** kèm giải thích trung thực VI/EN khi AI thị giác gián đoạn (ca `!params.image` `ALLOW` giữ nguyên `0`).
+    - `vietqr.ts`: từ chối duplicate TLV tags (`DUPLICATE_TLV_TAG`), validate Tag 54 theo `/^\d{1,13}(?:\.\d{1,2})?$/`, cảnh báo `SUSPICIOUS_MERCHANT_NAME_BIDI` (`+25`) khi Tag 59 chứa zero-width/BiDi.
+    - `url-forensics.ts` & `rule-engine.ts`: nâng trọng số `APK_MALWARE_DOWNLOAD` (`85`) và `AT_SYMBOL_CREDENTIAL_DECEPTION` (`80`), hỗ trợ `.xapk`/`.apkm`, `decodeURIComponent` bắt `app%2Eapk`, khử `[.]` + zero-width trong `extractUrlsFromText()`, ưu tiên URL non-official trước khi cắt 10 chống flood allowlist, mở rộng allowlist + brand + `<brand><co_keyword>`, vá false positive `gdtech.vn`, phân biệt hướng lệch Tag 54 với dung sai `<= 1_000` VND (`65` / `35` / `25`), dùng `\b` giảm false positive regex tiếng Việt, thêm `IMPERSONATION_UTILITY_EVN` (`40`), thu hẹp `VI_VERDICT_OVERRIDE`, và mask STK gạch ngang (`1903-1234-5678 -> ****5678`) mà vẫn giữ ngày ISO (`2026-11-24`) và tiền tệ (`5.000.000`).
+  - **Bất biến giữ nguyên:** Monotonic Safety Floor intact; `0` gói npm mới; vẫn lưu `scan_cases` cho ca `ALLOW` (`<= 1_500` ký tự); không đụng schema/drizzle/Safe Checkout UI.
+- `[IMPLEMENTED]` **Docs Sync & Slice 4A.2 (`2026-11-30`, `+5` tests mới, tích lũy `92/92 PASS`, uncommitted working tree):**
+  - Đồng bộ tài liệu đa-AI: `AGENTS.md`, `docs/DECISIONS.md` (`ADR-003`, `ADR-004`), `docs/ARCHITECTURE_MAP.md`, `README.md`.
+  - **4 Micro-Fixes (`src/lib/core/url-forensics.ts`, `src/lib/core/rule-engine.ts`):** thêm `viettelpost.vn`, `jtexpress.vn`, brand `vnpt`, từ khóa `thanhtoan`/`tangqua`/`247` kèm `NORMALIZED_SHORT_BRAND_CO_KEYWORDS` bắt biến thể homoglyph chứa chữ số; gỡ `cai app|tai app` khỏi `IMPERSONATION_POLICE_VNEID`; thêm 6 cụm remote-access (`bat tro nang`, `nguon khong xac dinh`, `chia se man hinh`, `anydesk`, `teamviewer`, `ultraviewer`) ở `APK_MALWARE_LURE`; giữ `the hoi vien` chỉ khớp kèm ngữ cảnh shipper/trừ tiền.
+  - **Cross-Modal Contradiction Engine & Noisy-OR Fusion (`src/lib/core/rule-engine.ts`):** thêm `REFUND_LURE_WITH_OUTBOUND_QR` (`60`) và `INSTITUTION_CLAIM_TO_PERSONAL_QR` (`30`), hiệu chuẩn `FAKE_SHIPPER_FEE`/`FAKE_RECEIPT_FAMILY` (`40`), và xuất `computeNoisyOrRiskScore()` giữ Hard Floor cho `maxUrlScore >= 80` và `activeRules`.
+  - **Weighted BFS Fraud Campaign Clustering (`src/lib/core/entity-graph.ts`, `src/components/workspace/entity-graph-panel.tsx`, `src/lib/i18n/dictionaries.ts`):** chỉ `bank_account`/`phone`/`domain` (`precisionWeight = 1.0`) được làm Hub (`isHub = true`); tách `bank_bin`/`scam_pattern` (`0.25`) khỏi Hub/Campaign; BFS gom các ca `verdict !== "ALLOW"` tạo `campaigns: FraudCampaignCluster[]` + nút 1-click **"Backtest nút trung tâm"** trên UI.
+  - **Latency Telemetry (`src/app/api/analyze/route.ts`, `src/components/shield/types.ts`):** đo và trả `latencyBreakdown: { dbReadMs, tier1Ms, aiMs, dbWriteMs }`.
+- `[VERIFIED FACT]` **Verify Gate Slice 4A.2 (`2026-11-30`):**
   - `npm.cmd run lint`: `0` errors / `0` warnings.
   - `npx.cmd tsc --noEmit`: `0` errors.
-  - `npm.cmd test`: `4` files, **`79/79 PASS`** (`41/41` `tests/slice1_core.test.ts` + `11/11` `tests/slice0_smoke.test.ts` + `19/19` `tests/slice2_analyze.test.ts` + `8/8` `tests/slice3_workspace.test.ts`, `1.26s`).
-  - `npm.cmd run build`: Next.js `16.4.6` Turbopack build PASS (`/`, `/workspace`, `/api/analyze`, `/api/cases/[id]/escalate`, `/api/health`, `/api/workspace/*`).
-  - `gitleaks detect --source . -v` (`7` commits) & `gitleaks dir` (`src`, `tests`, `drizzle`, `.env.example`, `public`): **`no leaks found`**.
-- `[MISSING — NEXT]` **Slice 4 (Golden Eval Dataset `40` mẫu VN + README Disclosure/Architecture + Production Verification & Vercel/Neon Live Deploy trước Feature Freeze `30/11`).**
+  - `npm.cmd test`: `4` files, **`92/92 PASS`** (`49/49` `tests/slice1_core.test.ts` + `21/21` `tests/slice2_analyze.test.ts` + `12/12` `tests/slice0_smoke.test.ts` + `10/10` `tests/slice3_workspace.test.ts`, `1.16s`).
+  - `npm.cmd run build`: Next.js `16.4.6` Turbopack build PASS (`/`, `/workspace`, `/api/*`).
+  - `gitleaks detect --source . -v` (`8` commits) & `gitleaks dir --redact` (`src`, `tests`, `docs`): **`no leaks found`**.
+- `[MISSING — NEXT]` **Slice 4B (Golden Eval Dataset `40` mẫu VN + cập nhật `README.md` live URL + Production Deploy Vercel/Neon).**
 
-## 2. Next Actions (Slice 4)
-1. **Commit mốc Slice 3** (user review & commit):
-   `git add -A; git status --short; git commit -m "feat(slice3): add Surface 2 Fraud Ops workspace, entity graph, rule proposer/backtest, and closed loop"`
-2. **Slice 4 (Golden Eval + Compliance README + Production Deploy Check):**
-   - Kiểm thử tay toàn bộ vòng lặp đóng trên `npm.cmd run dev` kết hợp Neon `dev` (Seed 1-click -> Demo #2 `COOLING_OFF` -> Escalate -> Backtest -> Approve -> Surface 1 `BLOCK`).
-   - Dựng Golden Eval Dataset `40` mẫu VN đo Precision/Recall/FPR & False Positive Rate mục tiêu.
-   - Hoàn thiện mục `Pre-Existing Assets Disclosure` & `AI Tools & Models Used` trong `README.md` theo Điều 12 & 28, rồi deploy production (Vercel + Neon production branch với migration đã duyệt).
+## 2. Next Actions (Slice 4B)
+1. **Commit mốc Slice 4A + 4A.2** (user review & commit):
+   `git add -A; git status --short; git commit -m "feat(slice4a): harden prod security/evasion, add Noisy-OR fusion, BFS campaigns, telemetry, and sync docs"`
+2. **Slice 4B (Golden Eval + Compliance README + Production Deploy):**
+   - Dựng Golden Eval Dataset `>= 40` mẫu VN đo Precision/Recall/FPR thực tế sau gói Slice 4A.
+   - Hoàn thiện mục `Pre-Existing Assets Disclosure` & `AI Tools & Models Used` trong `README.md` theo Điều 12 & 28.
+   - Thiết lập `OPS_ACCESS_CODE`, `OPS_SESSION_SECRET`, `IOC_HMAC_SECRET`, Vercel Firewall rate-limit & Neon production branch migration khi deploy live.

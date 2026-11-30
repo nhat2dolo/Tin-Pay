@@ -115,23 +115,48 @@ const HEURISTIC_SPECS: readonly HeuristicPatternSpec[] = [
     weight: 45,
     detail: "Claims police, VNeID level-2 verification, court warrant, or custody account",
     match: (t) =>
-      /(cong an|canh sat|vien kiem sat|toa an|dinh danh muc 2|dinh danh dien tu|vneid|tai khoan tam giu|lenh bat|trieu tap|chuyen tien chung minh)/.test(
+      /\b(tai khoan tam giu|chuyen tien chung minh|lenh bat khan cap|giay trieu tap online)\b/.test(
+        t
+      ) ||
+      (/\b(cong an|canh sat|vien kiem sat|toa an|dinh danh muc 2|dinh danh dien tu|vneid)\b/.test(
+        t
+      ) &&
+        /(?:\.(?:apk|xapk|apkm)\b|\b(?:lenh bat|trieu tap|khoi to|tam giu|phong toa|chuyen tien|chuyen khoan|xac minh so du|chung minh tai chinh|chung minh nguon tien|tai khoan tam giu|goi dien|video call|qua zalo|giu bi mat|ngay lap tuc|cap nhat khan|bi dinh chi|khoa tai khoan)\b)/.test(
+          t
+        )),
+  },
+  {
+    code: "IMPERSONATION_UTILITY_EVN",
+    category: "impersonation_police_vneid",
+    weight: 40,
+    detail: "Impersonates utility provider (EVN/water) threatening cutoff or fake app",
+    match: (t) =>
+      /\b(dien luc|evn|tien dien|tien nuoc|cong to dien|hoa don dien)\b/.test(
+        t
+      ) &&
+      /\b(cat dien|ngung cap dien|ngung cap nuoc|truy thu|dong bu|nop phat|thanh toan ngay|cai app|tai app|cap nhat|qua link|khan cap|chuyen khoan ngay|chuyen tien gap|sai so cong to)\b/.test(
         t
       ),
   },
   {
     code: "FAKE_SHIPPER_FEE",
     category: "fake_shipper_fee",
-    weight: 35,
+    weight: 40,
     detail: "Requests cancellation/membership/holding fee via shipper narrative",
     match: (t) =>
-      /(huy the hoi vien|phi hoan don|phi luu kho|phi kich hoat|the hoi vien|hoan cuoc)/.test(
+      /\b(huy the hoi vien|phi hoan don|phi luu kho|phi kich hoat|hoan cuoc)\b/.test(
         t
       ) ||
-      (/(shipper|giao hang|buu ta|don hang)/.test(t) &&
-        /(chuyen nham|huy don|dong phi|kich hoat|coc|hoi vien|hoan tien)/.test(
+      (/\bthe hoi vien\b/.test(t) &&
+        /\b(shipper|giao hang|buu ta|don hang|tru tien|dong phi|chuyen nham)\b/.test(
           t
-        )),
+        )) ||
+      (/\b(shipper|giao hang|buu ta)\b/.test(t) &&
+        /\b(chuyen nham|huy don|dong phi|kich hoat|hoi vien|hoan tien|tru tien)\b/.test(
+          t
+        )) ||
+      (/\bdon hang\b/.test(t) &&
+        /\b(chuyen nham|phi kich hoat|hoi vien|phi hoan|phi luu kho)\b/.test(t)),
   },
   {
     code: "TASK_SCAM_CTV",
@@ -139,22 +164,28 @@ const HEURISTIC_SPECS: readonly HeuristicPatternSpec[] = [
     weight: 40,
     detail: "Matches task/CTV deposit-for-commission scam narrative",
     match: (t) =>
-      /(cong tac vien|lam nhiem vu|chot don|tang tuong tac|hoa hong cao|nang cap goi|nap tien nhan thuong|rut tien goc)/.test(
+      /\b(cong tac vien|lam nhiem vu|chot don|tang tuong tac|hoa hong cao|nang cap goi|nap tien nhan thuong|rut tien goc)\b/.test(
         t
       ),
   },
   {
     code: "FAKE_RECEIPT_FAMILY",
     category: "fake_receipt_family",
-    weight: 35,
+    weight: 40,
     detail: "Urges immediate transfer for relative emergency or mistaken receipt",
     match: (t) =>
-      /(chuyen nham|bill|bien lai|nguoi than|vay gap|gap lam|mac ket|tai khoan moi)/.test(
+      (/\b(nguoi than|bo me|anh chi|con bi|tai khoan moi|vay gap|muon gap|mac ket)\b/.test(
         t
       ) &&
-      /(chuyen giup|chuyen ho|chuyen lai|gui lai|hoan lai|giu dum|khong goi duoc|dang ket|mat may)/.test(
+        /\b(khong goi duoc|dang ket|mat may|chuyen gap|muon tam|chuyen giup|chuyen ho)\b/.test(
+          t
+        )) ||
+      (/\b(chuyen nham|gui nham|anh bien lai|bill gia|bien lai gia)\b/.test(
         t
-      ),
+      ) &&
+        /\b(hoan lai|chuyen lai|giu dum|khong goi duoc|tai khoan khac|xac nhan bill)\b/.test(
+          t
+        )),
   },
   {
     code: "APK_MALWARE_LURE",
@@ -162,11 +193,17 @@ const HEURISTIC_SPECS: readonly HeuristicPatternSpec[] = [
     weight: 45,
     detail: "Instructs victim to install APK or grant Android Accessibility/NFC permissions",
     match: (t) =>
-      /(\.apk|file apk|cap quyen tro nang|accessibility|dich vu tro nang|man hinh den|chup khuon mat)/.test(
+      /\.(?:apk|xapk|apkm)\b|\b(?:file apk|tep apk|cap quyen tro nang|bat tro nang|accessibility|dich vu tro nang|nguon khong xac dinh|man hinh den|chia se man hinh|dieu khien tu xa|anydesk|teamviewer|ultraviewer)\b/.test(
         t
       ) ||
-      (/(tai app|cai app|cai dat ung dung)/.test(t) &&
-        /(vneid|dich vu cong|thue|cong an|ngan hang)/.test(t)),
+      (/\b(tai app|cai app|cai dat ung dung|cap nhat ung dung)\b/.test(t) &&
+        /\b(vneid|dich vu cong|thue|cong an|ngan hang|evn|dien luc)\b/.test(
+          t
+        ) &&
+        !/\b(ch play|google play|app store|apple store)\b/.test(t) &&
+        /\b(link|duong dan|zalo|ngoai|file|apk|trinh duyet|chrome|safari|khan|ngay|bat buoc|xac thuc)\b/.test(
+          t
+        )),
   },
   {
     code: "URGENCY_PRESSURE",
@@ -174,7 +211,7 @@ const HEURISTIC_SPECS: readonly HeuristicPatternSpec[] = [
     weight: 25,
     detail: "Applies short deadline, freeze threat, or secrecy pressure",
     match: (t) =>
-      /(trong \d+ phut|ngay lap tuc|khan cap|gap lam|vay gap|chuyen gap|can gap|chuyen ngay|phong toa|khoa tai khoan|cuong che|giu bi mat|khong duoc noi)/.test(
+      /\b(trong \d+ phut|ngay lap tuc|khan cap|gap lam|vay gap|chuyen gap|can gap|chuyen ngay|phong toa|khoa tai khoan|cuong che|giu bi mat|khong duoc noi)\b/.test(
         t
       ),
   },
@@ -332,6 +369,27 @@ function verdictFromScore(score: number): VerdictLevel {
   return "ALLOW";
 }
 
+/**
+ * Computes Noisy-OR probability fusion `100 * (1 - prod(1 - min(0.99, w/100)))`
+ * so independent moderate signals accumulate smoothly without trivial saturation.
+ */
+export function computeNoisyOrRiskScore(weights: readonly number[]): number {
+  const positiveWeights = weights.filter(
+    (w) => Number.isFinite(w) && w > 0
+  );
+  if (positiveWeights.length === 0) {
+    return 0;
+  }
+
+  let survivalProb = 1;
+  for (const w of positiveWeights) {
+    const p = Math.min(0.99, w / 100);
+    survivalProb *= 1 - p;
+  }
+
+  return Math.round(Math.min(100, Math.max(0, (1 - survivalProb) * 100)));
+}
+
 function maxVerdict(a: VerdictLevel, b: VerdictLevel): VerdictLevel {
   const rank: Record<VerdictLevel, number> = {
     ALLOW: 0,
@@ -452,6 +510,7 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     if (parsedQr.warnings.includes("NON_VN_COUNTRY")) qrScore += 20;
     if (parsedQr.warnings.includes("NON_VND_CURRENCY")) qrScore += 20;
     if (parsedQr.warnings.includes("DYNAMIC_PREFILLED_AMOUNT")) qrScore += 10;
+    if (parsedQr.warnings.includes("SUSPICIOUS_MERCHANT_NAME_BIDI")) qrScore += 25;
 
     if (parsedQr.bankBin) {
       const binDisplay = parsedQr.bankShortName
@@ -502,19 +561,23 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
   );
   const sandboxedInput = sandboxUntrustedInput(maskedInputSummary);
 
-  // 3. URL Forensics (Zero-SSRF)
+  // 3. URL Forensics (Zero-SSRF): prioritize QR/explicit/non-official URLs before capping at 10
   const combinedCandidateUrls = Array.from(
     new Set([
-      ...extractUrlsFromText(rawText),
       ...qrUrls,
       ...qrPurposeUrls,
       ...(input.urls ?? []).map((u) => u.trim()).filter(Boolean),
+      ...extractUrlsFromText(rawText),
     ])
-  ).slice(0, 10);
-
-  const urlResults: UrlForensicResult[] = combinedCandidateUrls.map((u) =>
-    analyzeUrl(u)
   );
+
+  const analyzedUrlPool = combinedCandidateUrls
+    .slice(0, 30)
+    .map((u) => analyzeUrl(u));
+  const urlResults: UrlForensicResult[] = [
+    ...analyzedUrlPool.filter((u) => !u.isOfficial),
+    ...analyzedUrlPool.filter((u) => u.isOfficial),
+  ].slice(0, 10);
 
   for (const urlRes of urlResults) {
     if (urlRes.normalizedHost) {
@@ -561,16 +624,30 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     parsedQr.amountVnd !== null &&
     parsedQr.amountVnd > 0 &&
     input.amountVnd !== undefined &&
-    input.amountVnd > 0 &&
-    Math.round(parsedQr.amountVnd) !== Math.round(input.amountVnd)
+    input.amountVnd > 0
   ) {
-    parsedQr.warnings.push("AMOUNT_MISMATCH_QR_VS_CHECKOUT");
-    heuristicSignals.push({
-      code: "AMOUNT_MISMATCH_QR_VS_CHECKOUT",
-      category: "apk_malware_qr",
-      weight: 35,
-      detail: "VietQR Tag 54 pre-filled amount differs from checkout amount",
-    });
+    const qrAmountRounded = Math.round(parsedQr.amountVnd);
+    const checkoutAmountRounded = Math.round(input.amountVnd);
+    const amountDiff = Math.abs(qrAmountRounded - checkoutAmountRounded);
+    if (amountDiff > 1_000) {
+      parsedQr.warnings.push("AMOUNT_MISMATCH_QR_VS_CHECKOUT");
+      const weight =
+        qrAmountRounded > checkoutAmountRounded
+          ? qrAmountRounded >= checkoutAmountRounded * 2 ||
+            qrAmountRounded - checkoutAmountRounded >= 500_000
+            ? 65
+            : 35
+          : 25;
+      heuristicSignals.push({
+        code: "AMOUNT_MISMATCH_QR_VS_CHECKOUT",
+        category: "apk_malware_qr",
+        weight,
+        detail:
+          qrAmountRounded > checkoutAmountRounded
+            ? "VietQR Tag 54 pre-filled amount exceeds intended checkout amount"
+            : "VietQR Tag 54 pre-filled amount is lower than intended checkout amount",
+      });
+    }
   }
 
   for (const spec of HEURISTIC_SPECS) {
@@ -594,11 +671,56 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     }
   }
 
+  // 5b. Cross-Modal Contradiction Engine (only when valid VietQR is present)
+  if (parsedQr?.isValid) {
+    if (
+      parsedQr.amountVnd !== null &&
+      parsedQr.amountVnd > 0 &&
+      foldedCombinedText &&
+      /\b(hoan tien|nhan thuong|nhan qua|giai ngan|rut tien|hoan cuoc|chi tra)\b/.test(
+        foldedCombinedText
+      ) &&
+      !/\b(chuyen coc|chuyen \d|dong phi|nap tien)\b/.test(foldedCombinedText)
+    ) {
+      heuristicSignals.push({
+        code: "REFUND_LURE_WITH_OUTBOUND_QR",
+        category: "fake_shipper_fee",
+        weight: 60,
+        detail:
+          "Narrative promises a refund/prize/disbursement while attaching an outbound VietQR payment with pre-filled amount",
+      });
+      detectedScamPatterns.push("fake_shipper_fee");
+      addUniqueIoc(
+        iocMap,
+        "scam_pattern",
+        "fake_shipper_fee",
+        "fake_shipper_fee",
+        input.hmacSecret
+      );
+    }
+
+    const hasInstitutionClaim = heuristicSignals.some(
+      (s) =>
+        s.code === "IMPERSONATION_POLICE_VNEID" ||
+        s.code === "IMPERSONATION_UTILITY_EVN"
+    );
+    const hasOfficialUrl = urlResults.some((u) => u.isOfficial);
+    if (hasInstitutionClaim && !hasOfficialUrl) {
+      heuristicSignals.push({
+        code: "INSTITUTION_CLAIM_TO_PERSONAL_QR",
+        category: "impersonation_police_vneid",
+        weight: 30,
+        detail:
+          "Institutional/police/utility claim paired with personal VietQR transfer without any official domain",
+      });
+    }
+  }
+
   if (injectionCheck.detected) {
     heuristicSignals.push({
       code: "PROMPT_INJECTION_ATTEMPT",
       category: "security_manipulation",
-      weight: 40,
+      weight: injectionCheck.matchedPatterns.length >= 2 ? 65 : 40,
       detail: `Prompt injection directives detected (${injectionCheck.matchedPatterns.join(", ")})`,
     });
   }
@@ -628,11 +750,6 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     detectedScamPatterns.push("apk_malware_qr");
   }
 
-  const heuristicScore = heuristicSignals.reduce(
-    (sum, sig) => sum + sig.weight,
-    0
-  );
-
   // 6. Active Fraud Rules Match (Zero RAM Cache — rules passed per evaluation)
   const matchTarget: RuleMatchTarget = {
     bankBin: parsedQr?.bankBin ?? null,
@@ -650,14 +767,15 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
   );
   const matchedRuleIds = matchedRules.map((r) => r.id);
 
-  // 7. Combine Score & Verdict
-  let riskScore = Math.min(
-    100,
-    Math.max(maxUrlScore, qrScore) +
-      heuristicScore +
-      Math.min(maxUrlScore, qrScore) * 0.35
-  );
-  riskScore = Math.round(Math.min(100, riskScore));
+  // 7. Combine Score & Verdict via Noisy-OR Fusion + Hard Floors
+  let riskScore = computeNoisyOrRiskScore([
+    maxUrlScore,
+    qrScore,
+    ...heuristicSignals.map((sig) => sig.weight),
+  ]);
+  if (maxUrlScore >= 80) {
+    riskScore = Math.max(riskScore, maxUrlScore);
+  }
 
   let verdict = verdictFromScore(riskScore);
 

@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { getServerEnv } from "@/lib/env";
 
@@ -27,16 +27,92 @@ function resolveOpsSessionPepper(options?: {
   }
 
   const env = getServerEnv();
+  if (env.OPS_SESSION_SECRET) {
+    return env.OPS_SESSION_SECRET;
+  }
   if (env.IOC_HMAC_SECRET) {
     return env.IOC_HMAC_SECRET;
   }
 
   const effectiveEnv = options?.nodeEnv ?? env.NODE_ENV;
   if (effectiveEnv === "production") {
-    throw new Error("IOC_HMAC_SECRET is required in production");
+    throw new Error(
+      "OPS_SESSION_SECRET or IOC_HMAC_SECRET is required in production"
+    );
   }
 
   return DEV_ONLY_SESSION_FALLBACK_PEPPER;
+}
+
+/**
+ * Constant-time SHA-256 verification of the Fraud Ops workspace passcode.
+ */
+export function verifyOpsPasscode(provided: string, expected: string): boolean {
+  if (!provided || !expected) {
+    return false;
+  }
+  const providedDigest = createHash("sha256")
+    .update(provided, "utf8")
+    .digest();
+  const expectedDigest = createHash("sha256")
+    .update(expected, "utf8")
+    .digest();
+  return timingSafeEqual(providedDigest, expectedDigest);
+}
+
+/**
+ * Validates that browser `Origin` matches the server host (`X-Forwarded-Host` / `Host` / URL).
+ * Requests without an `Origin` header (e.g. non-browser API clients/tests) are allowed;
+ * explicit `Origin: null` or mismatched hosts are rejected to mitigate CSRF.
+ */
+export function isTrustedOrigin(request: Request): boolean {
+  const origin = request.headers.get("origin");
+  if (origin === null) {
+    return true;
+  }
+
+  const trimmedOrigin = origin.trim();
+  if (!trimmedOrigin || trimmedOrigin.toLowerCase() === "null") {
+    return false;
+  }
+
+  let parsedOrigin: URL;
+  try {
+    parsedOrigin = new URL(trimmedOrigin);
+  } catch {
+    return false;
+  }
+
+  if (parsedOrigin.protocol !== "http:" && parsedOrigin.protocol !== "https:") {
+    return false;
+  }
+
+  const originHost = parsedOrigin.host.toLowerCase();
+  const expectedHosts = new Set<string>();
+
+  const forwardedHost = request.headers
+    .get("x-forwarded-host")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  if (forwardedHost) {
+    expectedHosts.add(forwardedHost);
+  }
+
+  const hostHeader = request.headers.get("host")?.trim().toLowerCase();
+  if (hostHeader) {
+    expectedHosts.add(hostHeader);
+  }
+
+  if (expectedHosts.size === 0) {
+    try {
+      expectedHosts.add(new URL(request.url).host.toLowerCase());
+    } catch {
+      return false;
+    }
+  }
+
+  return expectedHosts.has(originHost);
 }
 
 function signSessionPayload(payloadB64: string, pepper: string): string {

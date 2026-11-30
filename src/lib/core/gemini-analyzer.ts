@@ -284,6 +284,14 @@ const SIGNAL_TACTIC_LABELS: Readonly<
     vi: "Mạo danh Công an / VNeID",
     en: "Police / VNeID impersonation",
   },
+  IMPERSONATION_UTILITY_EVN: {
+    vi: "Mạo danh Điện lực (EVN) / dọa cắt điện yêu cầu đóng phí",
+    en: "Utility (EVN) impersonation / disconnection threat",
+  },
+  SUSPICIOUS_MERCHANT_NAME_BIDI: {
+    vi: "Tên người nhận VietQR chứa ký tự ẩn hoặc đảo chiều BiDi",
+    en: "VietQR merchant name contains hidden/BiDi obfuscation characters",
+  },
   FAKE_SHIPPER_FEE: {
     vi: "Giả mạo shipper thu phí hủy đơn / hội viên",
     en: "Fake courier / membership cancellation fee",
@@ -410,7 +418,27 @@ function buildFallbackOutput(
   tierUsed: "tier1_short_circuit" | "tier1_fallback",
   fallbackReason: FallbackReason
 ): AnalyzeCircuitBreakerOutput {
-  const det = buildDeterministicExplanation(params.tier1, fallbackReason);
+  const isImageFallbackFloor =
+    tierUsed === "tier1_fallback" &&
+    Boolean(params.image) &&
+    params.tier1.verdict === "ALLOW";
+
+  const det = isImageFallbackFloor
+    ? {
+        explanationVi:
+          "AI thị giác đang gián đoạn tạm thời nên chưa đọc được nội dung chữ trong ảnh chụp. Chưa thấy mã QR hay link độc hại ở Tầng 1, vui lòng tự kiểm tra kỹ ngữ cảnh ảnh và người nhận trước khi chuyển.",
+        explanationEn:
+          "Visual AI is temporarily unavailable, so text inside the uploaded screenshot could not be read. No malicious QR or link was flagged at Tier 1; verify screenshot context and recipient details manually before transferring.",
+        manipulationTacticsVi: ["Chưa phân tích được ảnh chụp (AI tạm gián đoạn)"],
+        manipulationTacticsEn: ["Screenshot text unverified (AI temporarily unavailable)"],
+      }
+    : buildDeterministicExplanation(params.tier1, fallbackReason);
+
+  const effectiveVerdict = isImageFallbackFloor ? "WARN" : params.tier1.verdict;
+  const effectiveRiskScore = isImageFallbackFloor
+    ? Math.max(params.tier1.riskScore, 30)
+    : params.tier1.riskScore;
+
   const localizedTactics =
     params.locale === "en"
       ? det.manipulationTacticsEn
@@ -431,8 +459,8 @@ function buildFallbackOutput(
   };
 
   return {
-    verdict: params.tier1.verdict,
-    riskScore: params.tier1.riskScore,
+    verdict: effectiveVerdict,
+    riskScore: effectiveRiskScore,
     fallbackMode: "deterministic_tier1",
     fallbackReason,
     tierUsed,

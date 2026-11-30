@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { runHistoricalBacktest } from "@/lib/core/backtest";
-import { getOpsSessionFromRequest } from "@/lib/core/ops-session";
+import {
+  getOpsSessionFromRequest,
+  isTrustedOrigin,
+} from "@/lib/core/ops-session";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
 import { validateRulePatternValue } from "@/lib/core/rule-proposer";
 import {
@@ -38,6 +41,13 @@ const ApproveRuleRequestSchema = z.object({
 });
 
 export async function POST(request: Request) {
+  if (!isTrustedOrigin(request)) {
+    return NextResponse.json(
+      { error: "INVALID_ORIGIN" },
+      { status: 403, headers: NO_STORE_HEADERS }
+    );
+  }
+
   const session = getOpsSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(

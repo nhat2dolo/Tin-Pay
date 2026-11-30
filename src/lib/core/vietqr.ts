@@ -52,6 +52,7 @@ export type VietQrErrorCode =
   | "PAYLOAD_TOO_LONG"
   | "INVALID_CRC"
   | "INVALID_TLV_STRUCTURE"
+  | "DUPLICATE_TLV_TAG"
   | "MISSING_TAG_38"
   | "INVALID_NAPAS_GUID"
   | "MISSING_BENEFICIARY_DATA";
@@ -80,6 +81,7 @@ export interface VietQrParseResult {
 
 interface TlvParseResult {
   ok: boolean;
+  errorCode?: "INVALID_TLV_STRUCTURE" | "DUPLICATE_TLV_TAG";
   tags: Map<string, string>;
 }
 
@@ -89,20 +91,24 @@ function parseTlvMap(raw: string): TlvParseResult {
 
   while (offset < raw.length) {
     if (offset + 4 > raw.length) {
-      return { ok: false, tags };
+      return { ok: false, errorCode: "INVALID_TLV_STRUCTURE", tags };
     }
 
     const tag = raw.slice(offset, offset + 2);
     const lenStr = raw.slice(offset + 2, offset + 4);
     if (!/^\d{2}$/.test(tag) || !/^\d{2}$/.test(lenStr)) {
-      return { ok: false, tags };
+      return { ok: false, errorCode: "INVALID_TLV_STRUCTURE", tags };
     }
 
     const length = Number.parseInt(lenStr, 10);
     const valueStart = offset + 4;
     const valueEnd = valueStart + length;
     if (valueEnd > raw.length) {
-      return { ok: false, tags };
+      return { ok: false, errorCode: "INVALID_TLV_STRUCTURE", tags };
+    }
+
+    if (tags.has(tag)) {
+      return { ok: false, errorCode: "DUPLICATE_TLV_TAG", tags };
     }
 
     tags.set(tag, raw.slice(valueStart, valueEnd));
@@ -244,7 +250,7 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
 
   const rootTlv = parseTlvMap(payload);
   if (!rootTlv.ok) {
-    return invalidResult("INVALID_TLV_STRUCTURE", true);
+    return invalidResult(rootTlv.errorCode ?? "INVALID_TLV_STRUCTURE", true);
   }
 
   const tag38Raw = rootTlv.tags.get("38");
@@ -254,7 +260,7 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
 
   const tag38 = parseTlvMap(tag38Raw);
   if (!tag38.ok) {
-    return invalidResult("INVALID_TLV_STRUCTURE", true);
+    return invalidResult(tag38.errorCode ?? "INVALID_TLV_STRUCTURE", true);
   }
 
   const guid = tag38.tags.get("00") ?? null;
@@ -269,7 +275,7 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
 
   const beneficiary = parseTlvMap(beneficiaryRaw);
   if (!beneficiary.ok) {
-    return invalidResult("INVALID_TLV_STRUCTURE", true);
+    return invalidResult(beneficiary.errorCode ?? "INVALID_TLV_STRUCTURE", true);
   }
 
   const bankBin = beneficiary.tags.get("00")?.trim() ?? null;
@@ -303,9 +309,13 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
   const rawAmount = rootTlv.tags.get("54");
   let amountVnd: number | null = null;
   if (rawAmount !== undefined) {
-    const parsedAmount = Number(rawAmount);
-    if (Number.isFinite(parsedAmount) && parsedAmount >= 0) {
-      amountVnd = parsedAmount;
+    if (/^\d{1,13}(?:\.\d{1,2})?$/.test(rawAmount)) {
+      const parsedAmount = Number(rawAmount);
+      if (Number.isFinite(parsedAmount) && parsedAmount >= 0) {
+        amountVnd = parsedAmount;
+      } else {
+        warnings.push("INVALID_AMOUNT_FORMAT");
+      }
     } else {
       warnings.push("INVALID_AMOUNT_FORMAT");
     }
@@ -320,7 +330,24 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
     warnings.push("NON_VN_COUNTRY");
   }
 
-  const merchantName = rootTlv.tags.get("59")?.trim() || null;
+  const rawMerchantName = rootTlv.tags.get("59");
+  let merchantName: string | null = null;
+  if (rawMerchantName !== undefined) {
+    if (
+      /[\u200B-\u200D\uFEFF\u2060\u202A-\u202E\u2066-\u2069\x00-\x1F\x7F]/.test(
+        rawMerchantName
+      )
+    ) {
+      warnings.push("SUSPICIOUS_MERCHANT_NAME_BIDI");
+    }
+    merchantName =
+      rawMerchantName
+        .replace(
+          /[\u200B-\u200D\uFEFF\u2060\u202A-\u202E\u2066-\u2069\x00-\x1F\x7F]/g,
+          ""
+        )
+        .trim() || null;
+  }
 
   let purpose: string | null = null;
   const tag62Raw = rootTlv.tags.get("62");
@@ -328,6 +355,8 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
     const tag62 = parseTlvMap(tag62Raw);
     if (tag62.ok) {
       purpose = tag62.tags.get("08")?.trim() || null;
+    } else if (tag62.errorCode === "DUPLICATE_TLV_TAG") {
+      return invalidResult("DUPLICATE_TLV_TAG", true);
     } else {
       warnings.push("MALFORMED_TAG_62");
     }

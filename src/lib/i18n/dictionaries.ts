@@ -170,7 +170,10 @@ export interface Dictionary {
     loadingSession: string;
     signInTitle: string;
     signInBody: string;
+    signInPasscodeLabel: string;
+    signInPasscodePlaceholder: string;
     signInButton: string;
+    signInButtonWithPasscode: string;
     signingInButton: string;
     signOutButton: string;
     sessionActiveLabel: string;
@@ -213,6 +216,11 @@ export interface Dictionary {
     graphTitle: string;
     graphSubtitle: string;
     graphHubBadge: string;
+    graphCampaignsHeading: string;
+    graphCampaignCasesLabel: string;
+    graphCampaignAvgScoreLabel: string;
+    graphCampaignPivotLabel: string;
+    graphCampaignBacktestBtn: string;
     graphEmpty: string;
     graphInspectorHeading: string;
     graphInspectorEmpty: string;
@@ -262,6 +270,8 @@ export interface Dictionary {
     rulesBacktestRowButton: string;
     errors: {
       unauthorized: string;
+      invalidPasscode: string;
+      passcodeUnconfigured: string;
       network: string;
       validation: string;
       highFprGuard: string;
@@ -343,7 +353,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       uploadHeading: "Tải ảnh chụp Zalo / SMS / Bill / VietQR",
       uploadPrompt: "Chọn ảnh chụp màn hình (JPEG, PNG, WebP)",
       uploadRules:
-        "Ảnh gốc <= 15MB. Trình duyệt giải mã QR bằng zxing-wasm tự chủ trước khi nén xuống < 600KB.",
+        "Ảnh gốc <= 15MB. Trình duyệt giải mã QR bằng zxing-wasm tự chủ trước khi nén xuống < 600KB. Theo NĐ 13/2023/NĐ-CP: không lưu ảnh gốc lên máy chủ; CCCD/SĐT/STK được ẩn danh trước khi ghi.",
       uploadProcessing: "Đang đọc mã QR trên ảnh gốc và tối ưu dung lượng...",
       uploadClear: "Gỡ ảnh",
       qrFromOriginalOk: "Đã giải mã VietQR trực tiếp từ ảnh gốc",
@@ -481,7 +491,10 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       signInTitle: "Yêu cầu xác thực phiên Chuyên viên Fraud Ops",
       signInBody:
         "Phiên Demo dùng cookie HttpOnly ký HMAC-SHA256 nhằm bảo vệ danh sách luật chặn và hạn chế truy vấn thừa lên Neon Postgres.",
+      signInPasscodeLabel: "Mã truy cập Fraud Ops (Passcode)",
+      signInPasscodePlaceholder: "Nhập mã truy cập Ops...",
       signInButton: "Đăng nhập Chuyên viên Demo (1-Click)",
+      signInButtonWithPasscode: "Xác thực & Vào Fraud Ops",
       signingInButton: "Đang tạo phiên HMAC...",
       signOutButton: "Đăng xuất",
       sessionActiveLabel: "Phiên Ops",
@@ -526,8 +539,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       graphTitle: "3. Fraud Entity Graph (@xyflow/react)",
       graphSubtitle:
-        "Liên kết Case <-> IOC đã ẩn danh PII. Các nút Hub viền nổi bật liên kết từ 2 ca nghi ngờ trở lên.",
+        "Liên kết Case <-> IOC đã ẩn danh PII. Các nút Hub định danh cao (STK/SĐT/Domain) nối từ 2 ca trở lên được tách thành cụm chiến dịch.",
       graphHubBadge: "HUB",
+      graphCampaignsHeading: "Cụm chiến dịch lừa đảo phát hiện tự động (BFS)",
+      graphCampaignCasesLabel: "ca",
+      graphCampaignAvgScoreLabel: "TB Risk",
+      graphCampaignPivotLabel: "Nút trung tâm",
+      graphCampaignBacktestBtn: "Backtest nút trung tâm",
       graphEmpty: "Chưa có nút đồ thị nào. Hãy nạp ca từ Surface 1 để xem mạng lưới IOC.",
       graphInspectorHeading: "Inspector nút đang chọn",
       graphInspectorEmpty: "Nhấp vào 1 nút Case hoặc IOC trên đồ thị để xem chi tiết.",
@@ -583,6 +601,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       rulesBacktestRowButton: "Backtest",
       errors: {
         unauthorized: "Phiên chuyên viên chưa kích hoạt hoặc đã hết hạn. Vui lòng đăng nhập lại.",
+        invalidPasscode: "Mã truy cập Fraud Ops không đúng hoặc thiếu. Vui lòng kiểm tra lại.",
+        passcodeUnconfigured:
+          "Server production chưa cấu hình OPS_ACCESS_CODE hoặc secret phiên (fail-closed 503).",
         network: "Không thể kết nối API Fraud Ops. Vui lòng thử lại.",
         validation: "Giá trị rule không hợp lệ (ví dụ HMAC phải đúng 64 ký tự hex, BIN 6 chữ số).",
         highFprGuard:
@@ -663,7 +684,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       uploadHeading: "Upload Chat / Receipt / VietQR Screenshot",
       uploadPrompt: "Choose screenshot (JPEG, PNG, WebP)",
       uploadRules:
-        "Max 15MB original. Browser decodes QR via self-hosted zxing-wasm first, then compresses below 600KB.",
+        "Max 15MB original. Browser decodes QR via self-hosted zxing-wasm first, then compresses below 600KB. Privacy (Decree 13/2023): raw screenshots are never stored; CCCD/phone/account numbers are masked before logging.",
       uploadProcessing: "Decoding QR from original image and compressing...",
       uploadClear: "Remove image",
       qrFromOriginalOk: "VietQR decoded from original image",
@@ -801,7 +822,10 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       signInTitle: "Fraud Ops Analyst Session Required",
       signInBody:
         "Demo sign-in issues an HMAC-SHA256 HttpOnly cookie to protect active rule disclosures and shield Neon Postgres from unauthenticated bots.",
+      signInPasscodeLabel: "Fraud Ops Access Code (Passcode)",
+      signInPasscodePlaceholder: "Enter Ops passcode...",
       signInButton: "Sign In Demo Analyst (1-Click)",
+      signInButtonWithPasscode: "Verify & Enter Fraud Ops",
       signingInButton: "Signing HMAC session...",
       signOutButton: "Sign out",
       sessionActiveLabel: "Ops Session",
@@ -846,8 +870,13 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       graphTitle: "3. Fraud Entity Graph (@xyflow/react)",
       graphSubtitle:
-        "Links PII-masked cases and IOCs. Highlighted Hub IOCs connect 2 or more suspicious reports.",
+        "Links PII-masked cases and IOCs. High-precision Hubs (Bank Account / Phone / Domain) bridging >= 2 risky reports form Fraud Campaigns.",
       graphHubBadge: "HUB",
+      graphCampaignsHeading: "Auto-Detected Fraud Campaigns (BFS Clustering)",
+      graphCampaignCasesLabel: "cases",
+      graphCampaignAvgScoreLabel: "Avg Risk",
+      graphCampaignPivotLabel: "Pivot IOC",
+      graphCampaignBacktestBtn: "Backtest Pivot IOC",
       graphEmpty: "No graph nodes yet. Submit or seed cases to inspect cross-case IOC hubs.",
       graphInspectorHeading: "Selected Node Inspector",
       graphInspectorEmpty: "Click any Case or IOC node in the graph to inspect linked entities.",
@@ -903,6 +932,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       rulesBacktestRowButton: "Backtest",
       errors: {
         unauthorized: "Analyst session missing or expired. Please sign in again.",
+        invalidPasscode: "Invalid or missing Fraud Ops access code. Please retry.",
+        passcodeUnconfigured:
+          "Production server is missing OPS_ACCESS_CODE or session secret (fail-closed 503).",
         network: "Unable to reach Fraud Ops API. Please retry.",
         validation: "Invalid rule pattern format (e.g. 64-char hex for HMAC, 6 digits for BIN).",
         highFprGuard:

@@ -53,6 +53,7 @@ export interface WorkspaceOverviewResponse {
 export interface WorkspaceSessionResponse {
   authenticated: boolean;
   session: OpsSession | null;
+  passcodeRequired?: boolean;
 }
 
 export interface WorkspaceBacktestResponse extends RuleProposalResult {

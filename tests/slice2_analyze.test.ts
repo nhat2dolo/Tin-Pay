@@ -958,4 +958,161 @@ describe("Slice 2.5 — Score<->Verdict Sync, Timeout, OCR & Local QR Preview", 
     expect(body.evidenceBundle.aiSummary.extractedChatSummaryVi).toBeNull();
     expect(body.evidenceBundle.aiSummary.extractedChatSummaryEn).toBeNull();
   });
+
+  it("floors image-only scans to WARN (30) when Gemini fails, leaves text-only ALLOW intact, and strips persisted URL query/fragment", async () => {
+    mockGenerateContent
+      .mockRejectedValueOnce(new Error("503 Unavailable"))
+      .mockRejectedValueOnce(new Error("503 Unavailable"));
+
+    const imgFallbackRes = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "203.0.113.51",
+        },
+        body: JSON.stringify({
+          imageBase64: VALID_PNG_BASE64,
+          imageMimeType: "image/png",
+          locale: "vi",
+        }),
+      })
+    );
+    const imgFallbackBody = (await imgFallbackRes.json()) as {
+      verdict: string;
+      riskScore: number;
+      tierUsed: string;
+      explanationVi: string;
+    };
+    expect(imgFallbackRes.status).toBe(200);
+    expect(imgFallbackBody.tierUsed).toBe("tier1_fallback");
+    expect(imgFallbackBody.verdict).toBe("WARN");
+    expect(imgFallbackBody.riskScore).toBe(30);
+    expect(imgFallbackBody.explanationVi).toContain("gián đoạn");
+
+    // Text-only clean fallback stays ALLOW (0)
+    mockGenerateContent
+      .mockRejectedValueOnce(new Error("503 Unavailable"))
+      .mockRejectedValueOnce(new Error("503 Unavailable"));
+    const textFallbackRes = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "203.0.113.52",
+        },
+        body: JSON.stringify({
+          text: "Chuyen tien com trua 50.000",
+          locale: "en",
+        }),
+      })
+    );
+    const textFallbackBody = (await textFallbackRes.json()) as {
+      verdict: string;
+      riskScore: number;
+    };
+    expect(textFallbackBody.verdict).toBe("ALLOW");
+    expect(textFallbackBody.riskScore).toBe(0);
+
+    // Strips query & fragment from persisted evidenceBundle.urls[].rawUrl and caps maskedInputSummary <= 1,500
+    vi.mocked(getActiveFraudRules).mockRejectedValueOnce(
+      new Error("DB transient read error")
+    );
+    const longText = `${"Chuyen tien cafe ".repeat(120)} https://evil.top/vneid.apk?token=secret999&cccd=079098001234#frag`;
+    const sanitizeRes = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "203.0.113.53",
+        },
+        body: JSON.stringify({
+          text: longText,
+          locale: "vi",
+        }),
+      })
+    );
+    const sanitizeBody = (await sanitizeRes.json()) as {
+      verdict: string;
+      rulesUnavailable: boolean;
+      maskedInputSummary: string;
+    };
+    expect(sanitizeRes.status).toBe(200);
+    expect(sanitizeBody.verdict).toBe("BLOCK");
+    expect(sanitizeBody.rulesUnavailable).toBe(true);
+    expect(sanitizeBody.maskedInputSummary.length).toBeLessThanOrEqual(1_500);
+
+    const lastPersistArg = vi.mocked(persistScanCaseWithIocs).mock.calls.at(-1)?.[0];
+    expect(lastPersistArg?.maskedInputSummary.length).toBeLessThanOrEqual(1_500);
+    expect(lastPersistArg?.evidenceBundle.urls[0]?.rawUrl).toBe(
+      "https://evil.top/vneid.apk"
+    );
+
+    // Production without IOC_HMAC_SECRET on QR scan returns 503 SERVICE_MISCONFIGURED
+    const envMap = process.env as Record<string, string | undefined>;
+    const prevNodeEnv = envMap.NODE_ENV;
+    const prevIocSecret = envMap.IOC_HMAC_SECRET;
+    try {
+      envMap.NODE_ENV = "production";
+      delete envMap.IOC_HMAC_SECRET;
+      const misconfiguredQr = buildVietQrPayload({
+        bin: "970436",
+        accountNumber: "0011004567890",
+      });
+      const misconfRes = await analyzePost(
+        new Request("http://localhost/api/analyze", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": "203.0.113.54",
+          },
+          body: JSON.stringify({ rawQrPayload: misconfiguredQr }),
+        })
+      );
+      expect(misconfRes.status).toBe(503);
+      expect(await misconfRes.json()).toEqual({ error: "SERVICE_MISCONFIGURED" });
+    } finally {
+      restoreEnv("NODE_ENV", prevNodeEnv);
+      restoreEnv("IOC_HMAC_SECRET", prevIocSecret);
+    }
+  });
+
+  it("returns 4-stage non-negative integer latencyBreakdown telemetry on HTTP 200", async () => {
+    mockGenerateContent.mockResolvedValueOnce(makeGeminiResponse());
+
+    const res = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "203.0.113.55",
+        },
+        body: JSON.stringify({
+          text: "Shipper bao dong phi huy the hoi vien trong 15 phut",
+          locale: "vi",
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      latencyMs: number;
+      latencyBreakdown: {
+        dbReadMs: number;
+        tier1Ms: number;
+        aiMs: number;
+        dbWriteMs: number;
+      };
+    };
+
+    expect(body.latencyBreakdown).toBeDefined();
+    for (const metric of [
+      body.latencyBreakdown.dbReadMs,
+      body.latencyBreakdown.tier1Ms,
+      body.latencyBreakdown.aiMs,
+      body.latencyBreakdown.dbWriteMs,
+    ]) {
+      expect(Number.isInteger(metric)).toBe(true);
+      expect(metric).toBeGreaterThanOrEqual(0);
+    }
+  });
 });

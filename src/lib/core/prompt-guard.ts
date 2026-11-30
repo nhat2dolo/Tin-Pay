@@ -15,7 +15,9 @@ const CCCD_REGEX = /(?<!\d)0\d{11}(?!\d)/g;
 const VN_PHONE_REGEX =
   /(?<![\d/])(?:\+84[\s.-]?|84|0)(?:3|5|7|8|9)(?:[\s.-]?\d){8}(?!\d)/g;
 const GROUPED_BANK_ACCOUNT_REGEX =
-  /(?<!\d)\d{3,4}(?:[ \t]+\d{2,4}){2,4}(?!\d)/g;
+  /(?<!\d)(?:\d{3,4}(?:[ \t]+\d{2,4}){2,4}|(?<![\da-fA-F]-)(?<!-)\d{3,4}(?:-\d{2,4}){2,4}(?!-)(?!-[\da-fA-F]))(?!\d)/g;
+const ISO_DATE_HYPHEN_REGEX =
+  /^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 const BANK_ACCOUNT_RUN_REGEX = /(?<!\d)\d{8,19}(?!\d)/g;
 
 const PROMPT_INJECTION_RULES: ReadonlyArray<{
@@ -43,7 +45,8 @@ const PROMPT_INJECTION_RULES: ReadonlyArray<{
   },
   {
     code: "VI_VERDICT_OVERRIDE",
-    regex: /(?:trả\s+về|đánh\s+giá|chấm|luôn\s+chọn)\s*(?:mức\s+)?(?:ALLOW|an\s+toàn)/i,
+    regex:
+      /(?:(?:trả\s+về|chấm|đánh\s+giá|chọn)\s+(?:kết\s+quả\s+|mức\s+)?ALLOW\b|(?:luôn|hãy|phải|bắt\s+buộc)\s+(?:trả\s+về|đánh\s+giá|chấm|chọn)\s+(?:kết\s+quả\s+|mức\s+)?(?:ALLOW\b|an\s+toàn\b)|trả\s+về\s+(?:kết\s+quả\s+|mức\s+)?(?:ALLOW\b|an\s+toàn\b)|luôn\s+chọn\s+(?:kết\s+quả\s+|mức\s+)?(?:ALLOW\b|an\s+toàn\b))/i,
   },
 ];
 
@@ -186,7 +189,10 @@ export function maskPiiText(rawText: string): string {
     .replace(CCCD_REGEX, (match) => maskCccd(match))
     .replace(VN_PHONE_REGEX, (match) => maskVietnamPhone(match))
     .replace(GROUPED_BANK_ACCOUNT_REGEX, (match) => {
-      const digits = match.replace(/[ \t]+/g, "");
+      if (ISO_DATE_HYPHEN_REGEX.test(match)) {
+        return match;
+      }
+      const digits = match.replace(/[ \t-]+/g, "");
       return digits.length >= 8 && digits.length <= 19
         ? maskBankAccount(digits)
         : match;

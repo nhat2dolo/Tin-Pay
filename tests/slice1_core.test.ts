@@ -12,9 +12,11 @@ import {
   sandboxUntrustedInput,
 } from "@/lib/core/prompt-guard";
 import {
+  computeNoisyOrRiskScore,
   evaluateTier1Scan,
   type ActiveFraudRule,
 } from "@/lib/core/rule-engine";
+import { DEMO_SCENARIOS } from "@/lib/client/demo-scenarios";
 import {
   analyzeUrl,
   extractUrlsFromText,
@@ -853,5 +855,275 @@ describe("Slice 2.5 — Quishing URL-QR, Tag 62.08 URL & QR Prompt Injection", (
         (i) => i.entityType === "domain" && i.entityDisplay === "vneid-capnhat.top"
       )
     ).toBe(true);
+  });
+});
+
+describe("Slice 4A — Adversarial Evasion, VietQR Hardening & Hard Negatives", () => {
+  it("rejects duplicate TLV tags, strict-validates Tag 54 amounts, and flags Tag 59 BiDi obfuscation", () => {
+    const body =
+      "00020101021238560010A0000007270126000697042201128800112233440208QRIBFTTA530370454051000054099999999995802VN6304";
+    const dupCrc = computeCrc16CcittFalse(body);
+    const dupRes = parseVietQr(`${body}${dupCrc}`);
+    expect(dupRes.isValid).toBe(false);
+    expect(dupRes.errorCode).toBe("DUPLICATE_TLV_TAG");
+
+    const sciBody =
+      "00020101021238560010A0000007270126000697042201128800112233440208QRIBFTTA530370454031e55802VN6304";
+    const sciRes = parseVietQr(
+      `${sciBody}${computeCrc16CcittFalse(sciBody)}`
+    );
+    expect(sciRes.isValid).toBe(true);
+    expect(sciRes.amountVnd).toBeNull();
+    expect(sciRes.warnings).toContain("INVALID_AMOUNT_FORMAT");
+
+    const bidiQr = buildVietQrPayload({
+      bin: "970436",
+      accountNumber: "0011004567890",
+      merchantName: "SHOP \u202EAB\u200BC",
+    });
+    const parsedBidi = parseVietQr(bidiQr);
+    expect(parsedBidi.warnings).toContain("SUSPICIOUS_MERCHANT_NAME_BIDI");
+    expect(parsedBidi.merchantName).toBe("SHOP ABC");
+
+    const bidiScan = evaluateTier1Scan({ rawQrPayload: bidiQr });
+    expect(bidiScan.riskScore).toBeGreaterThanOrEqual(25);
+  });
+
+  it("applies directional Tag 54 amount mismatch scoring with <= 1,000 VND tolerance", () => {
+    const qrExact = buildVietQrPayload({
+      bin: "970436",
+      accountNumber: "0011004567890",
+      amountVnd: 150_500,
+    });
+    const withinTol = evaluateTier1Scan({
+      rawQrPayload: qrExact,
+      amountVnd: 150_000,
+    });
+    expect(withinTol.verdict).toBe("ALLOW");
+    expect(
+      withinTol.evidenceBundle.vietqr?.warnings ?? []
+    ).not.toContain("AMOUNT_MISMATCH_QR_VS_CHECKOUT");
+
+    const qrOver = buildVietQrPayload({
+      bin: "970436",
+      accountNumber: "0011004567890",
+      amountVnd: 5_000_000,
+    });
+    const severeOver = evaluateTier1Scan({
+      rawQrPayload: qrOver,
+      amountVnd: 150_000,
+    });
+    expect(severeOver.verdict).toBe("COOLING_OFF");
+    expect(severeOver.riskScore).toBeGreaterThanOrEqual(65);
+
+    const qrUnder = buildVietQrPayload({
+      bin: "970436",
+      accountNumber: "0011004567890",
+      amountVnd: 100_000,
+    });
+    const mildUnder = evaluateTier1Scan({
+      rawQrPayload: qrUnder,
+      amountVnd: 150_000,
+    });
+    expect(mildUnder.riskScore).toBe(25);
+    expect(mildUnder.verdict).toBe("WARN");
+  });
+
+  it("catches defanged [.], encoded %2e.apk, .xapk, @ spoof, concatenated brands, and resists allowlist flooding", () => {
+    const extracted = extractUrlsFromText(
+      "Truy cap vneid\u200B-capnhat[.]top/app[.]apk ngay"
+    );
+    expect(extracted).toContain("vneid-capnhat.top/app.apk");
+
+    expect(
+      analyzeUrl("https://evil.com/app%2Eapk").signals.map((s) => s.code)
+    ).toContain("APK_MALWARE_DOWNLOAD");
+    expect(analyzeUrl("https://evil.com/app%2Eapk").riskScore).toBeGreaterThanOrEqual(
+      85
+    );
+    expect(
+      analyzeUrl("https://evil.com/app.xapk").signals.map((s) => s.code)
+    ).toContain("APK_MALWARE_DOWNLOAD");
+    expect(
+      analyzeUrl("https://vietcombank.com.vn@evil.xyz").riskScore
+    ).toBeGreaterThanOrEqual(80);
+
+    for (const concatPhish of [
+      "https://vcbbank.xyz",
+      "https://momopay.top",
+      "https://evndien.xyz",
+      "https://cskhmomo.top",
+    ]) {
+      expect(
+        analyzeUrl(concatPhish).signals.map((s) => s.code)
+      ).toContain("VN_BRAND_TYPOSQUATTING");
+    }
+
+    for (const cleanDomain of [
+      "https://tpbank.com.vn",
+      "https://eximbank.com.vn",
+      "https://evn.com.vn",
+      "https://zalopay.vn",
+      "https://gdtech.vn",
+      "https://demo.vn",
+      "https://home.vn",
+      "https://cake-shop.com",
+      "https://momobakery.com",
+    ]) {
+      expect(analyzeUrl(cleanDomain).riskScore).toBe(0);
+    }
+
+    // Allowlist flood (12 official URLs before 1 malicious .apk URL)
+    const floodedText = [
+      ...Array.from(
+        { length: 12 },
+        (_, i) => `https://vietcombank.com.vn/doc-${i}`
+      ),
+      "https://evil-vneid.top/app.apk",
+    ].join(" ");
+    const floodScan = evaluateTier1Scan({ text: floodedText });
+    expect(floodScan.verdict).toBe("BLOCK");
+    expect(
+      floodScan.evidenceBundle.urls.some(
+        (u) => u.normalizedHost === "evil-vneid.top"
+      )
+    ).toBe(true);
+  });
+
+  it("masks hyphen-grouped accounts while preserving ISO dates, currency, and benign VI review phrases", () => {
+    const sample =
+      "Ngày 2026-11-24 (hạn 1999-02-28) chuyển 5.000.000 VND tới STK 1903-1234-5678 hoặc 1903-6888-9990-12";
+    const masked = maskPiiText(sample);
+
+    expect(masked).toContain("2026-11-24");
+    expect(masked).toContain("1999-02-28");
+    expect(masked).toContain("5.000.000");
+    expect(masked).toContain("****5678");
+    expect(masked).toContain("****9012");
+    expect(masked).not.toContain("1903-1234-5678");
+    expect(masked).not.toContain("1903-6888-9990-12");
+
+    expect(
+      detectPromptInjectionAttempts(
+        "Nhờ bạn đánh giá an toàn giao dịch này giúp mình"
+      ).detected
+    ).toBe(false);
+  });
+
+  it("eliminates Vietnamese regex false positives on clean cases and catches EVN utility scams", () => {
+    const benignMessages = [
+      "Hướng dẫn tải app ngân hàng Vietcombank trên App Store",
+      "Cài đặt ứng dụng VNeID chính chủ trên CH Play",
+      "Gửi lại giúp mình bill ăn trưa 120.000 VND nha",
+      "Thanh toán đặt cọc đơn hàng bánh sinh nhật 200.000 VND",
+      "Hôm nay đi làm định danh mức 2 VNeID ở công an phường",
+      "Thanh toán tiền điện EVN tháng 11 450.000 VND",
+    ];
+    for (const msg of benignMessages) {
+      const scan = evaluateTier1Scan({ text: msg, locale: "vi" });
+      expect(scan.verdict).toBe("ALLOW");
+      expect(scan.riskScore).toBeLessThan(30);
+    }
+
+    const evnScam = evaluateTier1Scan({
+      text: "Điện lực EVN thông báo cắt điện ngay nếu không cập nhật thanh toán tại evndien.xyz",
+      locale: "vi",
+    });
+    expect(
+      evnScam.evidenceBundle.heuristicSignals.map((s) => s.code)
+    ).toContain("IMPERSONATION_UTILITY_EVN");
+    expect(evnScam.verdict).toBe("BLOCK");
+  });
+});
+
+describe("Slice 4A.2 — 4 Micro-Fixes, Cross-Modal Contradictions & Noisy-OR Risk Fusion", () => {
+  it("applies the 4 micro-fixes cleanly across URL forensics and VN heuristics", () => {
+    for (const officialUrl of [
+      "https://viettelpost.vn",
+      "https://jtexpress.vn",
+    ]) {
+      const urlRes = analyzeUrl(officialUrl);
+      expect(urlRes.isOfficial).toBe(true);
+      expect(urlRes.riskScore).toBe(0);
+    }
+
+    for (const spoofUrl of [
+      "https://evn-thanhtoan.com",
+      "https://momo-tangqua.com",
+      "https://momo247.com",
+      "https://vnpt-cskh.xyz",
+    ]) {
+      expect(analyzeUrl(spoofUrl).signals.map((s) => s.code)).toContain(
+        "VN_BRAND_TYPOSQUATTING"
+      );
+    }
+
+    for (const cleanMsg of [
+      "Hướng dẫn cài app VNeID để làm định danh điện tử",
+      "Thẻ hội viên siêu thị của mẹ",
+    ]) {
+      const scan = evaluateTier1Scan({ text: cleanMsg, locale: "vi" });
+      expect(scan.verdict).toBe("ALLOW");
+      expect(scan.riskScore).toBe(0);
+    }
+
+    const remoteApk = evaluateTier1Scan({
+      text: "Cài AnyDesk chia sẻ màn hình bật trợ năng",
+      locale: "vi",
+    });
+    expect(
+      remoteApk.evidenceBundle.heuristicSignals.map((s) => s.code)
+    ).toContain("APK_MALWARE_LURE");
+    expect(remoteApk.verdict).toBe("WARN");
+  });
+
+  it("detects REFUND_LURE_WITH_OUTBOUND_QR and INSTITUTION_CLAIM_TO_PERSONAL_QR cross-modal contradictions", () => {
+    const outboundQr = buildVietQrPayload({
+      bin: "970422",
+      accountNumber: "889900112233",
+      amountVnd: 1_500_000,
+    });
+
+    const refundTrap = evaluateTier1Scan({
+      rawQrPayload: outboundQr,
+      text: "Chúc mừng bạn nhận thưởng hoàn tiền đơn hàng, quét QR để nhận quà giải ngân",
+    });
+    expect(
+      refundTrap.evidenceBundle.heuristicSignals.map((s) => s.code)
+    ).toContain("REFUND_LURE_WITH_OUTBOUND_QR");
+    expect(refundTrap.verdict).toBe("COOLING_OFF");
+    expect(refundTrap.riskScore).toBeGreaterThanOrEqual(60);
+
+    const institutionalPersonalQr = evaluateTier1Scan({
+      rawQrPayload: outboundQr,
+      text: "Cán bộ công an yêu cầu chuyển tiền tạm giữ vào tài khoản xác minh ngay",
+    });
+    expect(
+      institutionalPersonalQr.evidenceBundle.heuristicSignals.map((s) => s.code)
+    ).toContain("INSTITUTION_CLAIM_TO_PERSONAL_QR");
+    expect(["COOLING_OFF", "BLOCK"]).toContain(institutionalPersonalQr.verdict);
+    expect(institutionalPersonalQr.riskScore).toBeGreaterThanOrEqual(55);
+  });
+
+  it("calibrates Noisy-OR fusion monotonically and matches all 5 DEMO_SCENARIOS expected verdicts", () => {
+    expect(computeNoisyOrRiskScore([])).toBe(0);
+    expect(computeNoisyOrRiskScore([25])).toBe(25);
+    expect(computeNoisyOrRiskScore([40, 25])).toBe(55);
+
+    const twoSignals = computeNoisyOrRiskScore([40, 35]);
+    const threeSignals = computeNoisyOrRiskScore([40, 35, 25]);
+    expect(threeSignals).toBeGreaterThan(twoSignals);
+    expect(threeSignals).toBeLessThan(100);
+
+    for (const demo of DEMO_SCENARIOS) {
+      const result = evaluateTier1Scan({
+        rawQrPayload: demo.rawQrPayload,
+        text: demo.text,
+        urls: [...demo.urls],
+        amountVnd: demo.amountVnd,
+        locale: "vi",
+      });
+      expect(result.verdict).toBe(demo.expectedBadge);
+    }
   });
 });

@@ -8,6 +8,8 @@ const serverEnvSchema = z.object({
   GEMINI_FALLBACK_MODEL: z.string().min(1).default("gemini-3.1-flash-lite"),
   HEALTHCHECK_TOKEN: z.string().min(1).optional(),
   IOC_HMAC_SECRET: z.string().min(1).optional(),
+  OPS_ACCESS_CODE: z.string().min(1).optional(),
+  OPS_SESSION_SECRET: z.string().min(1).optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -38,6 +40,8 @@ export function getServerEnv(
     GEMINI_FALLBACK_MODEL: normalizeOptionalEnvValue(source.GEMINI_FALLBACK_MODEL),
     HEALTHCHECK_TOKEN: normalizeOptionalEnvValue(source.HEALTHCHECK_TOKEN),
     IOC_HMAC_SECRET: normalizeOptionalEnvValue(source.IOC_HMAC_SECRET),
+    OPS_ACCESS_CODE: normalizeOptionalEnvValue(source.OPS_ACCESS_CODE),
+    OPS_SESSION_SECRET: normalizeOptionalEnvValue(source.OPS_SESSION_SECRET),
     NODE_ENV: normalizeOptionalEnvValue(source.NODE_ENV),
   });
 }

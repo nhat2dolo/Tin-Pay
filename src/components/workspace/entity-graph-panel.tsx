@@ -127,6 +127,64 @@ export function EntityGraphPanel({
         </div>
       </div>
 
+      {graph.campaigns.length > 0 && (
+        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50/70 p-3">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-amber-900">
+            {t.workspace.graphCampaignsHeading} ({graph.campaigns.length})
+          </p>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {graph.campaigns.map((campaign) => {
+              const pType: RulePatternType =
+                campaign.pivotIoc.entityType === "bank_account"
+                  ? "bank_account_hmac"
+                  : campaign.pivotIoc.entityType === "phone"
+                    ? "phone_hmac"
+                    : campaign.pivotIoc.entityType;
+              const pValue =
+                pType === "bank_account_hmac" || pType === "phone_hmac"
+                  ? campaign.pivotIoc.entityKey
+                  : pType === "bank_bin"
+                    ? extractBankBinFromDisplay(campaign.pivotIoc.entityDisplay)
+                    : campaign.pivotIoc.entityDisplay;
+
+              return (
+                <div
+                  key={campaign.id}
+                  className="flex flex-wrap items-center gap-2 rounded-lg border border-amber-300 bg-white px-2.5 py-1.5 text-xs shadow-2xs"
+                >
+                  <span className="font-mono font-bold text-amber-900">
+                    {campaign.id}
+                  </span>
+                  <span className="font-mono text-slate-700 tabular-nums">
+                    {campaign.caseCount} {t.workspace.graphCampaignCasesLabel} ·{" "}
+                    {t.workspace.graphCampaignAvgScoreLabel}:{" "}
+                    {campaign.avgRiskScore}
+                  </span>
+                  <span className="font-mono font-semibold text-slate-900">
+                    {t.workspace.graphCampaignPivotLabel}:{" "}
+                    {campaign.pivotIoc.entityDisplay}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onLoadIocIntoCustomBacktest({
+                        patternType: pType,
+                        patternValue: pValue,
+                        name: `Block ${campaign.id} pivot ${campaign.pivotIoc.entityDisplay}`,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-800"
+                  >
+                    <Play className="h-3 w-3" aria-hidden="true" />
+                    <span>{t.workspace.graphCampaignBacktestBtn}</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       <div className="mt-3 grid gap-4 lg:grid-cols-12">
         {/* Main Full-Width ReactFlow Canvas */}
         <div className="lg:col-span-9">

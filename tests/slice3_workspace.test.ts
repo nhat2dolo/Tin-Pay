@@ -23,7 +23,9 @@ import {
   buildOpsSessionSetCookieHeader,
   createOpsSessionToken,
   getOpsSessionFromRequest,
+  isTrustedOrigin,
   OPS_SESSION_COOKIE_NAME,
+  verifyOpsPasscode,
   verifyOpsSessionToken,
 } from "@/lib/core/ops-session";
 import { computeIocKey } from "@/lib/core/prompt-guard";
@@ -468,7 +470,11 @@ describe("Slice 3 — HMAC Ops Session Cookie & Fail-Closed Auth", () => {
     expect(throttled.status).toBe(429);
 
     // DELETE clears cookie
-    const delRes = await sessionDelete();
+    const delRes = await sessionDelete(
+      new Request("http://localhost/api/workspace/session", {
+        method: "DELETE",
+      })
+    );
     expect(delRes.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 });
@@ -988,5 +994,388 @@ describe("Slice 3.1 — Live-Test Hardening & Safeguards", () => {
     expect(mockGenerateContent).toHaveBeenCalledWith(
       expect.objectContaining({ model: "gemini-3.5-flash-lite" })
     );
+  });
+});
+
+describe("Slice 4A — Workspace Passcode Gate, OPS_SESSION_SECRET & Origin CSRF", () => {
+  it("enforces OPS_ACCESS_CODE, prefers OPS_SESSION_SECRET, and blocks cross-origin POST/DELETE (403)", async () => {
+    expect(verifyOpsPasscode("ops-secret-42", "ops-secret-42")).toBe(true);
+    expect(verifyOpsPasscode("ops-secret-43", "ops-secret-42")).toBe(false);
+    expect(verifyOpsPasscode("", "ops-secret-42")).toBe(false);
+
+    const envMap = process.env as Record<string, string | undefined>;
+    const prevAccess = envMap.OPS_ACCESS_CODE;
+    const prevSessSecret = envMap.OPS_SESSION_SECRET;
+    const prevIocSecret = envMap.IOC_HMAC_SECRET;
+    const prevNodeEnv = envMap.NODE_ENV;
+
+    try {
+      // OPS_SESSION_SECRET takes precedence over IOC_HMAC_SECRET
+      envMap.OPS_SESSION_SECRET = "dedicated-session-secret-xyz";
+      envMap.IOC_HMAC_SECRET = "different-ioc-secret-abc";
+      const { token: opsToken } = createOpsSessionToken("Analyst Sec", {
+        nowSec: 1_800_000_000,
+      });
+      expect(
+        verifyOpsSessionToken(opsToken, {
+          secret: "dedicated-session-secret-xyz",
+          nowSec: 1_800_000_010,
+        })?.sub
+      ).toBe("Analyst Sec");
+      expect(
+        verifyOpsSessionToken(opsToken, {
+          secret: "different-ioc-secret-abc",
+          nowSec: 1_800_000_010,
+        })
+      ).toBeNull();
+
+      // GET /api/workspace/session reports passcodeRequired when OPS_ACCESS_CODE set
+      const samplePasscode = "test-ops-000";
+      envMap.OPS_ACCESS_CODE = samplePasscode;
+      const getWithPass = await sessionGet(
+        new Request("http://localhost/api/workspace/session")
+      );
+      expect(await getWithPass.json()).toMatchObject({
+        authenticated: false,
+        passcodeRequired: true,
+      });
+
+      // Missing/wrong passcode -> 401 INVALID_PASSCODE
+      const badPassRes = await sessionPost(
+        new Request("http://localhost/api/workspace/session", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": "198.51.100.201",
+          },
+          body: JSON.stringify({ passcode: "wrong-code" }),
+        })
+      );
+      expect(badPassRes.status).toBe(401);
+      expect(await badPassRes.json()).toEqual({ error: "INVALID_PASSCODE" });
+
+      // Valid passcode + trusted same-host Origin -> 200 + Set-Cookie
+      const okPassRes = await sessionPost(
+        new Request("https://tinpay.vercel.app/api/workspace/session", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            host: "tinpay.vercel.app",
+            origin: "https://tinpay.vercel.app",
+            "x-real-ip": "198.51.100.202",
+          },
+          body: JSON.stringify({
+            analystName: "Lead Analyst",
+            passcode: samplePasscode,
+          }),
+        })
+      );
+      expect(okPassRes.status).toBe(200);
+      expect(okPassRes.headers.get("set-cookie")).toContain(
+        `${OPS_SESSION_COOKIE_NAME}=`
+      );
+
+      // Fail-closed 503 when NODE_ENV=production and OPS_ACCESS_CODE unset
+      delete envMap.OPS_ACCESS_CODE;
+      envMap.NODE_ENV = "production";
+      const prodUnconfRes = await sessionPost(
+        new Request("https://tinpay.vercel.app/api/workspace/session", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            "x-real-ip": "198.51.100.203",
+          },
+          body: JSON.stringify({ analystName: "Prod User" }),
+        })
+      );
+      expect(prodUnconfRes.status).toBe(503);
+      expect(await prodUnconfRes.json()).toEqual({
+        error: "OPS_ACCESS_CODE_UNCONFIGURED",
+      });
+
+      // Cross-origin CSRF rejection (403 INVALID_ORIGIN) across workspace mutations
+      expect(
+        isTrustedOrigin(
+          new Request("https://tinpay.vercel.app/api/workspace/seed", {
+            method: "POST",
+            headers: {
+              host: "tinpay.vercel.app",
+              origin: "https://evil.example",
+            },
+          })
+        )
+      ).toBe(false);
+      expect(
+        isTrustedOrigin(
+          new Request("https://tinpay.vercel.app/api/workspace/seed", {
+            method: "POST",
+            headers: {
+              host: "tinpay.vercel.app",
+              origin: "null",
+            },
+          })
+        )
+      ).toBe(false);
+
+      const csrfHeaders = {
+        host: "tinpay.vercel.app",
+        origin: "https://evil.example",
+      };
+      const validUuid = "11111111-1111-4111-8111-111111111111";
+
+      expect(
+        (
+          await sessionPost(
+            new Request("https://tinpay.vercel.app/api/workspace/session", {
+              method: "POST",
+              headers: csrfHeaders,
+            })
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await sessionDelete(
+            new Request("https://tinpay.vercel.app/api/workspace/session", {
+              method: "DELETE",
+              headers: csrfHeaders,
+            })
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await seedPost(
+            new Request("https://tinpay.vercel.app/api/workspace/seed", {
+              method: "POST",
+              headers: csrfHeaders,
+            })
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await backtestRulePost(
+            new Request(
+              "https://tinpay.vercel.app/api/workspace/rules/backtest",
+              { method: "POST", headers: csrfHeaders }
+            )
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await approveRulePost(
+            new Request(
+              "https://tinpay.vercel.app/api/workspace/rules/approve",
+              { method: "POST", headers: csrfHeaders }
+            )
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await archiveRulePost(
+            new Request(
+              `https://tinpay.vercel.app/api/workspace/rules/${validUuid}/archive`,
+              { method: "POST", headers: csrfHeaders }
+            ),
+            { params: Promise.resolve({ id: validUuid }) }
+          )
+        ).status
+      ).toBe(403);
+      expect(
+        (
+          await resolveCasePost(
+            new Request(
+              `https://tinpay.vercel.app/api/workspace/cases/${validUuid}/resolve`,
+              { method: "POST", headers: csrfHeaders }
+            ),
+            { params: Promise.resolve({ id: validUuid }) }
+          )
+        ).status
+      ).toBe(403);
+    } finally {
+      if (prevAccess === undefined) delete envMap.OPS_ACCESS_CODE;
+      else envMap.OPS_ACCESS_CODE = prevAccess;
+      if (prevSessSecret === undefined) delete envMap.OPS_SESSION_SECRET;
+      else envMap.OPS_SESSION_SECRET = prevSessSecret;
+      if (prevIocSecret === undefined) delete envMap.IOC_HMAC_SECRET;
+      else envMap.IOC_HMAC_SECRET = prevIocSecret;
+      if (prevNodeEnv === undefined) delete envMap.NODE_ENV;
+      else envMap.NODE_ENV = prevNodeEnv;
+    }
+  });
+});
+
+describe("Slice 4A.2 — Weighted Fraud Ring / BFS Campaign Clustering", () => {
+  it("excludes coarse bank_bin/scam_pattern and ALLOW cases from Hubs & campaigns, and clusters High-Precision Hub rings via BFS", () => {
+    const dummyTier1 = evaluateTier1Scan({ text: "test" });
+
+    // 1. Two risky cases sharing ONLY coarse context (bank_bin + scam_pattern) -> 0 Hubs, 0 Campaigns
+    const coarseOnlyCases: WorkspaceCaseWithIocs[] = [
+      {
+        id: "55555555-5555-4555-8555-000000000001",
+        maskedInputSummary: "Ca 1 dung MBBank",
+        riskScore: 65,
+        verdict: "COOLING_OFF",
+        fallbackMode: "deterministic_tier1",
+        evidenceBundle: dummyTier1.evidenceBundle,
+        status: "escalated",
+        createdAt: new Date("2026-11-30T08:00:00Z"),
+        iocs: [
+          {
+            entityType: "bank_bin",
+            entityKey: computeIocKey("bank_bin", "970422"),
+            entityDisplay: "MB (970422)",
+          },
+          {
+            entityType: "scam_pattern",
+            entityKey: computeIocKey("scam_pattern", "fake_shipper_fee"),
+            entityDisplay: "fake_shipper_fee",
+          },
+        ],
+      },
+      {
+        id: "55555555-5555-4555-8555-000000000002",
+        maskedInputSummary: "Ca 2 cung MBBank khac chu",
+        riskScore: 70,
+        verdict: "COOLING_OFF",
+        fallbackMode: "deterministic_tier1",
+        evidenceBundle: dummyTier1.evidenceBundle,
+        status: "open",
+        createdAt: new Date("2026-11-30T08:05:00Z"),
+        iocs: [
+          {
+            entityType: "bank_bin",
+            entityKey: computeIocKey("bank_bin", "970422"),
+            entityDisplay: "MB (970422)",
+          },
+          {
+            entityType: "scam_pattern",
+            entityKey: computeIocKey("scam_pattern", "fake_shipper_fee"),
+            entityDisplay: "fake_shipper_fee",
+          },
+        ],
+      },
+    ];
+
+    const coarseGraph = buildFraudEntityGraph(coarseOnlyCases);
+    expect(coarseGraph.hubCount).toBe(0);
+    expect(coarseGraph.campaigns).toEqual([]);
+    for (const node of coarseGraph.nodes) {
+      if (node.data.kind === "ioc") {
+        expect(node.data.isHub).toBe(false);
+        expect(node.data.isHighPrecision).toBe(false);
+        expect(node.data.precisionWeight).toBe(0.25);
+      }
+    }
+
+    // 2. Two ALLOW cases sharing a clean bank_account -> 0 Fraud Campaigns
+    const sharedCleanAccKey = computeIocKey(
+      "bank_account",
+      "970436:0011004567890"
+    );
+    const cleanPairGraph = buildFraudEntityGraph([
+      {
+        ...coarseOnlyCases[0]!,
+        id: "55555555-5555-4555-8555-000000000003",
+        verdict: "ALLOW",
+        riskScore: 5,
+        iocs: [
+          {
+            entityType: "bank_account",
+            entityKey: sharedCleanAccKey,
+            entityDisplay: "VCB · ****7890",
+          },
+        ],
+      },
+      {
+        ...coarseOnlyCases[1]!,
+        id: "55555555-5555-4555-8555-000000000004",
+        verdict: "ALLOW",
+        riskScore: 10,
+        iocs: [
+          {
+            entityType: "bank_account",
+            entityKey: sharedCleanAccKey,
+            entityDisplay: "VCB · ****7890",
+          },
+        ],
+      },
+    ]);
+    expect(cleanPairGraph.campaigns).toEqual([]);
+
+    // 3. Risky cases connected via bank_account & domain via BFS hop -> 1 Fraud Campaign Cluster with highest-degree pivotIoc
+    const muleAccKey = computeIocKey("bank_account", "970422:889900776655");
+    const phishDomain = "vneid-capnhat.top";
+    const phishDomainKey = computeIocKey("domain", phishDomain);
+    const campaignCases: WorkspaceCaseWithIocs[] = [
+      {
+        ...coarseOnlyCases[0]!,
+        id: "66666666-6666-4666-8666-000000000001",
+        riskScore: 90,
+        verdict: "BLOCK",
+        iocs: [
+          {
+            entityType: "bank_account",
+            entityKey: muleAccKey,
+            entityDisplay: "MB · ****6655",
+          },
+        ],
+      },
+      {
+        ...coarseOnlyCases[1]!,
+        id: "66666666-6666-4666-8666-000000000002",
+        riskScore: 80,
+        verdict: "BLOCK",
+        iocs: [
+          {
+            entityType: "bank_account",
+            entityKey: muleAccKey,
+            entityDisplay: "MB · ****6655",
+          },
+          {
+            entityType: "domain",
+            entityKey: phishDomainKey,
+            entityDisplay: phishDomain,
+          },
+        ],
+      },
+      {
+        ...coarseOnlyCases[1]!,
+        id: "66666666-6666-4666-8666-000000000003",
+        riskScore: 70,
+        verdict: "COOLING_OFF",
+        iocs: [
+          {
+            entityType: "domain",
+            entityKey: phishDomainKey,
+            entityDisplay: phishDomain,
+          },
+          {
+            entityType: "bank_account",
+            entityKey: muleAccKey,
+            entityDisplay: "MB · ****6655",
+          },
+        ],
+      },
+    ];
+
+    const ringGraph = buildFraudEntityGraph(campaignCases);
+    expect(ringGraph.hubCount).toBe(2);
+    expect(ringGraph.campaigns).toHaveLength(1);
+    expect(ringGraph.campaigns[0]).toMatchObject({
+      id: "CAMPAIGN-1",
+      caseCount: 3,
+      avgRiskScore: 80,
+      highPrecisionIocCount: 2,
+      pivotIoc: {
+        entityType: "bank_account",
+        entityKey: muleAccKey,
+        entityDisplay: "MB · ****6655",
+        degree: 3,
+      },
+    });
   });
 });

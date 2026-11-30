@@ -47,6 +47,8 @@ export type FraudIocNodeData = {
   label: string;
   degree: number;
   isHub: boolean;
+  isHighPrecision: boolean;
+  precisionWeight: number;
   linkedCaseIds: string[];
 };
 
@@ -67,13 +69,44 @@ export interface FraudEntityGraphEdge {
   label?: string;
 }
 
+export interface FraudCampaignPivotIoc {
+  entityType: IocEntityType;
+  entityKey: string;
+  entityDisplay: string;
+  degree: number;
+}
+
+export interface FraudCampaignCluster {
+  id: string;
+  caseIds: string[];
+  caseCount: number;
+  avgRiskScore: number;
+  highPrecisionIocCount: number;
+  pivotIoc: FraudCampaignPivotIoc;
+}
+
 export interface FraudEntityGraphData {
   nodes: FraudEntityGraphNode[];
   edges: FraudEntityGraphEdge[];
   hubCount: number;
   totalCaseNodes: number;
   totalIocNodes: number;
+  campaigns: FraudCampaignCluster[];
 }
+
+const HIGH_PRECISION_IOC_TYPES = new Set<IocEntityType>([
+  "bank_account",
+  "phone",
+  "domain",
+]);
+
+const PIVOT_TYPE_PRIORITY: Record<IocEntityType, number> = {
+  bank_account: 0,
+  domain: 1,
+  phone: 2,
+  bank_bin: 3,
+  scam_pattern: 4,
+};
 
 const STATUS_PRIORITY: Record<CaseStatus, number> = {
   escalated: 0,
@@ -117,6 +150,8 @@ export function buildFraudEntityGraph(
     entityType: IocEntityType;
     entityKey: string;
     entityDisplay: string;
+    isHighPrecision: boolean;
+    precisionWeight: number;
     linkedCaseIds: string[];
     linkedCaseSet: Set<string>;
   }
@@ -129,6 +164,7 @@ export function buildFraudEntityGraph(
     for (const ioc of scanCase.iocs) {
       const compositeKey = `${ioc.entityType}:${ioc.entityKey}`;
       const safeDisplay = truncateSafe(ioc.entityDisplay, 64);
+      const isHighPrecision = HIGH_PRECISION_IOC_TYPES.has(ioc.entityType);
 
       let agg = iocMap.get(compositeKey);
       if (!agg) {
@@ -137,6 +173,8 @@ export function buildFraudEntityGraph(
           entityType: ioc.entityType,
           entityKey: ioc.entityKey,
           entityDisplay: safeDisplay,
+          isHighPrecision,
+          precisionWeight: isHighPrecision ? 1.0 : 0.25,
           linkedCaseIds: [],
           linkedCaseSet: new Set<string>(),
         };
@@ -158,6 +196,11 @@ export function buildFraudEntityGraph(
 
   const sortedIocs = Array.from(iocMap.values())
     .sort((a, b) => {
+      const aQualifiesHub = a.isHighPrecision && a.linkedCaseIds.length >= 2 ? 1 : 0;
+      const bQualifiesHub = b.isHighPrecision && b.linkedCaseIds.length >= 2 ? 1 : 0;
+      if (bQualifiesHub !== aQualifiesHub) {
+        return bQualifiesHub - aQualifiesHub;
+      }
       const degreeDiff = b.linkedCaseIds.length - a.linkedCaseIds.length;
       if (degreeDiff !== 0) return degreeDiff;
       return a.compositeKey.localeCompare(b.compositeKey);
@@ -165,8 +208,13 @@ export function buildFraudEntityGraph(
     .slice(0, maxIocs);
 
   const selectedIocKeys = new Set(sortedIocs.map((i) => i.compositeKey));
-  const hubIocs = sortedIocs.filter((i) => i.linkedCaseIds.length >= 2);
-  const leafIocs = sortedIocs.filter((i) => i.linkedCaseIds.length < 2);
+  // Only High-Precision identity IOCs (bank_account, phone, domain) with degree >= 2 qualify as Fraud Hubs
+  const hubIocs = sortedIocs.filter(
+    (i) => i.isHighPrecision && i.linkedCaseIds.length >= 2
+  );
+  const leafIocs = sortedIocs.filter(
+    (i) => !(i.isHighPrecision && i.linkedCaseIds.length >= 2)
+  );
 
   const nodes: FraudEntityGraphNode[] = [];
 
@@ -203,6 +251,8 @@ export function buildFraudEntityGraph(
         label: `HUB (${ioc.linkedCaseIds.length}) · ${ioc.entityDisplay}`,
         degree: ioc.linkedCaseIds.length,
         isHub: true,
+        isHighPrecision: ioc.isHighPrecision,
+        precisionWeight: ioc.precisionWeight,
         linkedCaseIds: [...ioc.linkedCaseIds],
       },
     });
@@ -221,6 +271,8 @@ export function buildFraudEntityGraph(
         label: ioc.entityDisplay,
         degree: ioc.linkedCaseIds.length,
         isHub: false,
+        isHighPrecision: ioc.isHighPrecision,
+        precisionWeight: ioc.precisionWeight,
         linkedCaseIds: [...ioc.linkedCaseIds],
       },
     });
@@ -239,11 +291,133 @@ export function buildFraudEntityGraph(
       };
     });
 
+  // BFS Connected Components over risky cases (verdict !== "ALLOW") & High-Precision IOCs
+  const caseById = new Map(prioritizedCases.map((c) => [c.id, c]));
+  const selectedIocMap = new Map(sortedIocs.map((i) => [i.compositeKey, i]));
+  const riskyCaseToHighIocs = new Map<string, Set<string>>();
+  const highIocToRiskyCases = new Map<string, Set<string>>();
+
+  for (const pair of caseEdgePairs) {
+    if (!selectedIocKeys.has(pair.compositeKey)) continue;
+    const scanCase = caseById.get(pair.caseId);
+    const ioc = selectedIocMap.get(pair.compositeKey);
+    if (!scanCase || scanCase.verdict === "ALLOW" || !ioc?.isHighPrecision) {
+      continue;
+    }
+
+    let iocSet = riskyCaseToHighIocs.get(scanCase.id);
+    if (!iocSet) {
+      iocSet = new Set<string>();
+      riskyCaseToHighIocs.set(scanCase.id, iocSet);
+    }
+    iocSet.add(ioc.compositeKey);
+
+    let cSet = highIocToRiskyCases.get(ioc.compositeKey);
+    if (!cSet) {
+      cSet = new Set<string>();
+      highIocToRiskyCases.set(ioc.compositeKey, cSet);
+    }
+    cSet.add(scanCase.id);
+  }
+
+  const visitedCases = new Set<string>();
+  const rawClusters: Array<Omit<FraudCampaignCluster, "id">> = [];
+
+  for (const scanCase of prioritizedCases) {
+    if (visitedCases.has(scanCase.id) || !riskyCaseToHighIocs.has(scanCase.id)) {
+      continue;
+    }
+
+    const componentCaseIds: string[] = [];
+    const componentIocKeys = new Set<string>();
+    const queue: Array<{ kind: "case" | "ioc"; id: string }> = [
+      { kind: "case", id: scanCase.id },
+    ];
+    visitedCases.add(scanCase.id);
+    const visitedIocsInRun = new Set<string>();
+
+    while (queue.length > 0) {
+      const current = queue.shift()!;
+      if (current.kind === "case") {
+        componentCaseIds.push(current.id);
+        for (const iocKey of riskyCaseToHighIocs.get(current.id) ?? []) {
+          componentIocKeys.add(iocKey);
+          if (!visitedIocsInRun.has(iocKey)) {
+            visitedIocsInRun.add(iocKey);
+            queue.push({ kind: "ioc", id: iocKey });
+          }
+        }
+      } else {
+        for (const nextCaseId of highIocToRiskyCases.get(current.id) ?? []) {
+          if (!visitedCases.has(nextCaseId)) {
+            visitedCases.add(nextCaseId);
+            queue.push({ kind: "case", id: nextCaseId });
+          }
+        }
+      }
+    }
+
+    if (componentCaseIds.length < 2 || componentIocKeys.size === 0) {
+      continue;
+    }
+
+    const candidatePivots = Array.from(componentIocKeys)
+      .map((compositeKey) => {
+        const agg = selectedIocMap.get(compositeKey)!;
+        const clusterDegree = highIocToRiskyCases.get(compositeKey)?.size ?? 0;
+        return {
+          compositeKey,
+          entityType: agg.entityType,
+          entityKey: agg.entityKey,
+          entityDisplay: agg.entityDisplay,
+          degree: clusterDegree,
+        };
+      })
+      .sort((a, b) => {
+        if (b.degree !== a.degree) return b.degree - a.degree;
+        const prioDiff =
+          PIVOT_TYPE_PRIORITY[a.entityType] - PIVOT_TYPE_PRIORITY[b.entityType];
+        if (prioDiff !== 0) return prioDiff;
+        return a.compositeKey.localeCompare(b.compositeKey);
+      });
+
+    const bestPivot = candidatePivots[0]!;
+    const totalScore = componentCaseIds.reduce(
+      (sum, cid) => sum + (caseById.get(cid)?.riskScore ?? 0),
+      0
+    );
+
+    rawClusters.push({
+      caseIds: componentCaseIds,
+      caseCount: componentCaseIds.length,
+      avgRiskScore: Math.round(totalScore / componentCaseIds.length),
+      highPrecisionIocCount: componentIocKeys.size,
+      pivotIoc: {
+        entityType: bestPivot.entityType,
+        entityKey: bestPivot.entityKey,
+        entityDisplay: bestPivot.entityDisplay,
+        degree: bestPivot.degree,
+      },
+    });
+  }
+
+  const campaigns: FraudCampaignCluster[] = rawClusters
+    .sort((a, b) => {
+      if (b.caseCount !== a.caseCount) return b.caseCount - a.caseCount;
+      if (b.avgRiskScore !== a.avgRiskScore) return b.avgRiskScore - a.avgRiskScore;
+      return a.pivotIoc.entityDisplay.localeCompare(b.pivotIoc.entityDisplay);
+    })
+    .map((cluster, idx) => ({
+      id: `CAMPAIGN-${idx + 1}`,
+      ...cluster,
+    }));
+
   return {
     nodes,
     edges,
     hubCount: hubIocs.length,
     totalCaseNodes: prioritizedCases.length,
     totalIocNodes: sortedIocs.length,
+    campaigns,
   };
 }

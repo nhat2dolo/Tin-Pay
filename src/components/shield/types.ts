@@ -17,6 +17,13 @@ export interface AnalyzeApiResponse {
   tierUsed: AnalysisTierUsed;
   modelUsed: string | null;
   latencyMs: number;
+  latencyBreakdown?: {
+    dbReadMs: number;
+    tier1Ms: number;
+    aiMs: number;
+    dbWriteMs: number;
+  };
+  rulesUnavailable?: boolean;
   maskedInputSummary: string;
   explanation: string;
   explanationVi: string;

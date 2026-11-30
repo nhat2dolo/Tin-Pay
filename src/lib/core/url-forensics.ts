@@ -1,4 +1,5 @@
 // ZERO-SSRF MODULE: Strictly forbidden from importing fetch, http, https, net, dns, or tls.
+import { normalizeForInspection } from "@/lib/core/prompt-guard";
 
 export const MAX_URL_LENGTH = 2048;
 export const MAX_EXTRACTED_URLS = 10;
@@ -15,6 +16,7 @@ export const OFFICIAL_VN_ALLOWLIST: readonly string[] = [
   "techcombank.com.vn",
   "mbbank.com.vn",
   "tpb.vn",
+  "tpbank.com.vn",
   "momo.vn",
   "bidv.com.vn",
   "vietinbank.vn",
@@ -27,14 +29,46 @@ export const OFFICIAL_VN_ALLOWLIST: readonly string[] = [
   "ocb.com.vn",
   "msb.com.vn",
   "shb.com.vn",
+  "eximbank.com.vn",
+  "shinhan.com.vn",
+  "seabank.com.vn",
+  "lpbank.com.vn",
+  "namabank.com.vn",
+  "pvcombank.com.vn",
+  "abbank.vn",
+  "bacabank.com.vn",
+  "baovietbank.vn",
+  "kienlongbank.com",
+  "ncb-bank.vn",
+  "pgbank.com.vn",
+  "publicbank.com.vn",
+  "saigonbank.com.vn",
+  "vietabank.com.vn",
+  "vietbank.com.vn",
+  "banvietbank.com.vn",
+  "bvbank.net.vn",
   "cake.vn",
   "timo.vn",
+  "zalopay.vn",
+  "vnpay.vn",
+  "vnpayment.vn",
+  "viettelmoney.vn",
+  "evn.com.vn",
+  "evnhanoi.vn",
+  "evnhcmc.vn",
   "shopee.vn",
+  "lazada.vn",
   "tiki.vn",
+  "sendo.vn",
   "ghn.vn",
   "ghtk.vn",
   "vnpost.vn",
+  "viettelpost.vn",
   "viettelpost.com.vn",
+  "jtexpress.vn",
+  "vnpt.vn",
+  "viettel.vn",
+  "mobifone.vn",
 ];
 
 const RISKY_TLDS = new Set([
@@ -74,6 +108,8 @@ const URL_SHORTENERS = new Set([
 
 const DANGEROUS_EXECUTABLE_EXTENSIONS = [
   ".apk",
+  ".xapk",
+  ".apkm",
   ".exe",
   ".msi",
   ".scr",
@@ -85,6 +121,8 @@ const DANGEROUS_EXECUTABLE_EXTENSIONS = [
 
 const STANDALONE_NON_DOMAIN_EXTENSIONS = new Set([
   "apk",
+  "xapk",
+  "apkm",
   "exe",
   "msi",
   "scr",
@@ -130,14 +168,23 @@ const PROTECTED_BRANDS: readonly string[] = [
   "eximbank",
   "tongcucthue",
   "viettelpost",
+  "viettelmoney",
+  "seabank",
+  "namabank",
+  "lpbank",
   "shinhan",
+  "zalopay",
   "vneid",
+  "vnpay",
   "mbbank",
   "tpbank",
   "congan",
   "vpbank",
   "hdbank",
   "shopee",
+  "lazada",
+  "viettel",
+  "vnpt",
   "momo",
   "bidv",
   "tpb",
@@ -151,6 +198,7 @@ const PROTECTED_BRANDS: readonly string[] = [
   "ghtk",
   "cake",
   "timo",
+  "evn",
 ];
 
 const SHORT_BRAND_CO_KEYWORDS = new Set([
@@ -182,6 +230,13 @@ const SHORT_BRAND_CO_KEYWORDS = new Set([
   "ebanking",
   "vpbank",
   "bvbank",
+  "hoadon",
+  "tiendien",
+  "dienluc",
+  "dien",
+  "thanhtoan",
+  "tangqua",
+  "247",
 ]);
 
 const COMMON_ENGLISH_SHORT_BRANDS = new Set(["cake", "timo"]);
@@ -228,6 +283,10 @@ function normalizeHomoglyphs(value: string): string {
     .replace(/7/g, "t")
     .replace(/8/g, "b");
 }
+
+const NORMALIZED_SHORT_BRAND_CO_KEYWORDS = new Set(
+  Array.from(SHORT_BRAND_CO_KEYWORDS, normalizeHomoglyphs)
+);
 
 function damerauLevenshteinDistance(a: string, b: string): number {
   const m = a.length;
@@ -316,14 +375,31 @@ function detectTieredBrandImpersonation(host: string): string[] {
         const hyphenatedWithContext =
           tokens.length >= 2 &&
           normalizedTokens.includes(brand) &&
-          normalizedTokens.some(
-            (token) => token !== brand && SHORT_BRAND_CO_KEYWORDS.has(token)
+          tokens.some((token, idx) => {
+            const normTok = normalizedTokens[idx] ?? "";
+            return (
+              normTok !== brand &&
+              (SHORT_BRAND_CO_KEYWORDS.has(token) ||
+                NORMALIZED_SHORT_BRAND_CO_KEYWORDS.has(normTok))
+            );
+          });
+        const concatenatedWithContext = Array.from(
+          SHORT_BRAND_CO_KEYWORDS
+        ).some((kw) => {
+          const normKw = normalizeHomoglyphs(kw);
+          return (
+            label === `${brand}${kw}` ||
+            label === `${kw}${brand}` ||
+            normalizedLabel === `${brand}${normKw}` ||
+            normalizedLabel === `${normKw}${brand}`
           );
+        });
 
         if (
           exactSubdomainOrLabel ||
           homoglyphLabelChanged ||
-          hyphenatedWithContext
+          hyphenatedWithContext ||
+          concatenatedWithContext
         ) {
           matched.add(brand);
         }
@@ -406,6 +482,8 @@ function stripTrailingUrlPunctuation(candidate: string): string {
  * Avoids matching email addresses (user@domain.com) and decimal numbers (5.000.000).
  */
 export function extractUrlsFromText(text: string): string[] {
+  const MAX_CANDIDATE_SCAN = 30;
+  const cleanedText = normalizeForInspection(text).replace(/\[\.\]/g, ".");
   const found: string[] = [];
   const seen = new Set<string>();
 
@@ -421,23 +499,24 @@ export function extractUrlsFromText(text: string): string[] {
   // 1. Explicit scheme URLs (including @ credential deception like https://bank.vn@evil.xyz)
   const schemeRegex =
     /(?:https?:\/\/|javascript:|data:|intent:\/\/|file:\/\/)[^\s<>"']+/gi;
-  for (const match of text.matchAll(schemeRegex)) {
-    if (found.length >= MAX_EXTRACTED_URLS) break;
+  for (const match of cleanedText.matchAll(schemeRegex)) {
+    if (found.length >= MAX_CANDIDATE_SCAN) break;
     pushUnique(match[0]);
   }
 
   // 2. Bare domains with optional port & path (e.g., vneid-capnhat.top/app.apk, bit.ly/abc)
   const bareDomainRegex =
     /(?:^|[\s(\["'<])((?:[a-zA-Z0-9-]+\.)+(?:[a-zA-Z]{2,12}|xn--[a-zA-Z0-9-]{2,})(?::\d{1,5})?(?:\/[^\s<>"')\]}]*)?)/g;
-  for (const match of text.matchAll(bareDomainRegex)) {
-    if (found.length >= MAX_EXTRACTED_URLS) break;
+  for (const match of cleanedText.matchAll(bareDomainRegex)) {
+    if (found.length >= MAX_CANDIDATE_SCAN) break;
     const rawCandidate = match[1];
     if (!rawCandidate) continue;
 
     // Skip if preceded immediately by '/' or ':' or '@' (part of scheme URL or email local@domain)
     const matchIndex = match.index ?? 0;
     const candidateStart = matchIndex + match[0].indexOf(rawCandidate);
-    const charBefore = candidateStart > 0 ? text.charAt(candidateStart - 1) : "";
+    const charBefore =
+      candidateStart > 0 ? cleanedText.charAt(candidateStart - 1) : "";
     if (charBefore === "@" || charBefore === "/" || charBefore === ":") {
       continue;
     }
@@ -464,14 +543,37 @@ export function extractUrlsFromText(text: string): string[] {
     }
   }
 
-  return found.slice(0, MAX_EXTRACTED_URLS);
+  const prioritized = [
+    ...found.filter((candidate) => {
+      try {
+        const candidateUrl = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)
+          ? candidate
+          : `https://${candidate}`;
+        return !isOfficialVnDomain(new URL(candidateUrl).hostname);
+      } catch {
+        return true;
+      }
+    }),
+    ...found.filter((candidate) => {
+      try {
+        const candidateUrl = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(candidate)
+          ? candidate
+          : `https://${candidate}`;
+        return isOfficialVnDomain(new URL(candidateUrl).hostname);
+      } catch {
+        return false;
+      }
+    }),
+  ];
+
+  return prioritized.slice(0, MAX_EXTRACTED_URLS);
 }
 
 /**
  * Performs 100% static Zero-SSRF forensic analysis on a single URL or bare domain.
  */
 export function analyzeUrl(rawUrl: string): UrlForensicResult {
-  const trimmed = rawUrl.trim();
+  const trimmed = normalizeForInspection(rawUrl).replace(/\[\.\]/g, ".").trim();
   const signals: UrlSignal[] = [];
 
   if (!trimmed) {
@@ -556,7 +658,7 @@ export function analyzeUrl(rawUrl: string): UrlForensicResult {
   if (parsed.username || parsed.password) {
     signals.push({
       code: "AT_SYMBOL_CREDENTIAL_DECEPTION",
-      weight: 70,
+      weight: 80,
       detail: "Authority section contains '@' userinfo spoofing target host",
     });
   }
@@ -587,7 +689,15 @@ export function analyzeUrl(rawUrl: string): UrlForensicResult {
     });
   }
 
-  const lowerPathAndQuery = `${parsed.pathname}${parsed.search}`.toLowerCase();
+  const rawPathAndQuery = `${parsed.pathname}${parsed.search}`;
+  let decodedPathAndQuery = rawPathAndQuery;
+  try {
+    decodedPathAndQuery = decodeURIComponent(rawPathAndQuery);
+  } catch {
+    decodedPathAndQuery = rawPathAndQuery.replace(/%2e/gi, ".");
+  }
+  const lowerPathAndQuery =
+    `${rawPathAndQuery} ${decodedPathAndQuery}`.toLowerCase();
   if (
     DANGEROUS_EXECUTABLE_EXTENSIONS.some((ext) =>
       lowerPathAndQuery.includes(ext)
@@ -595,8 +705,8 @@ export function analyzeUrl(rawUrl: string): UrlForensicResult {
   ) {
     signals.push({
       code: "APK_MALWARE_DOWNLOAD",
-      weight: 75,
-      detail: "URL references executable installer package (.apk/.exe/.msi)",
+      weight: 85,
+      detail: "URL references executable installer package (.apk/.xapk/.exe/.msi)",
     });
   }
 
@@ -637,9 +747,15 @@ export function analyzeUrl(rawUrl: string): UrlForensicResult {
         });
       }
     } else if (
-      PROTECTED_GOV_KEYWORDS.some((kw) =>
-        normalizeHomoglyphs(host).includes(kw)
-      )
+      PROTECTED_GOV_KEYWORDS.some((kw) => {
+        if (kw.length <= 4) {
+          return labels.slice(0, -1).some((label) => {
+            const normLabel = normalizeHomoglyphs(label);
+            return normLabel === kw || normLabel.split("-").includes(kw);
+          });
+        }
+        return normalizeHomoglyphs(host).includes(kw);
+      })
     ) {
       signals.push({
         code: "FAKE_GOV_DOMAIN",

@@ -23,6 +23,34 @@ const NO_STORE_HEADERS = {
   "Cache-Control": "no-store",
 } as const;
 
+const MAX_MASKED_SUMMARY_CHARS = 1_500;
+
+function sanitizeUrlForPersistence(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return "";
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("javascript:") ||
+    lower.startsWith("data:") ||
+    lower.startsWith("intent:") ||
+    lower.startsWith("file:")
+  ) {
+    return (trimmed.split(/[?#]/)[0] ?? trimmed).slice(0, 500);
+  }
+  try {
+    const candidate = /^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+    const parsed = new URL(candidate);
+    if (parsed.origin && parsed.origin !== "null") {
+      return `${parsed.origin}${parsed.pathname}`.slice(0, 500);
+    }
+  } catch {
+    // Fallback for malformed URLs
+  }
+  return (trimmed.split(/[?#]/)[0] ?? trimmed).slice(0, 500);
+}
+
 const AnalyzeRequestSchema = z.object({
   rawQrPayload: z.string().max(MAX_VIETQR_PAYLOAD_LENGTH).optional(),
   text: z.string().max(10_000).optional(),
@@ -182,22 +210,37 @@ export async function POST(request: Request) {
   }
 
   // Zero Server-RAM Cache: always query active rules fresh from Postgres
+  const dbReadStartedAt = performance.now();
   let activeRules: ActiveFraudRule[] = [];
+  let rulesUnavailable = false;
   try {
     activeRules = await getActiveFraudRules();
   } catch {
     activeRules = [];
+    rulesUnavailable = true;
   }
+  const dbReadMs = Math.max(0, Math.round(performance.now() - dbReadStartedAt));
 
-  const tier1 = evaluateTier1Scan({
-    rawQrPayload: input.rawQrPayload,
-    text: input.text,
-    urls: input.urls,
-    amountVnd: input.amountVnd,
-    activeRules,
-    locale: input.locale,
-  });
+  const tier1StartedAt = performance.now();
+  let tier1: ReturnType<typeof evaluateTier1Scan>;
+  try {
+    tier1 = evaluateTier1Scan({
+      rawQrPayload: input.rawQrPayload,
+      text: input.text,
+      urls: input.urls,
+      amountVnd: input.amountVnd,
+      activeRules,
+      locale: input.locale,
+    });
+  } catch {
+    return NextResponse.json(
+      { error: "SERVICE_MISCONFIGURED" },
+      { status: 503, headers: NO_STORE_HEADERS }
+    );
+  }
+  const tier1Ms = Math.max(0, Math.round(performance.now() - tier1StartedAt));
 
+  const aiStartedAt = performance.now();
   const merged = await analyzeWithGeminiCircuitBreaker({
     tier1,
     rawText: input.text,
@@ -205,31 +248,42 @@ export async function POST(request: Request) {
     image: validatedImage,
     locale: input.locale,
   });
+  const aiMs = Math.max(0, Math.round(performance.now() - aiStartedAt));
 
   const ocrSummaryVi = merged.extractedChatSummaryVi?.trim() ?? "";
   const hasRealTier1Summary =
     tier1.maskedInputSummary.trim().length > 0 &&
     tier1.maskedInputSummary !== "[VIETQR_SCAN]";
 
-  const maskedInputSummary = hasRealTier1Summary
+  const rawMaskedSummary = hasRealTier1Summary
     ? tier1.maskedInputSummary
     : validatedImage
       ? ocrSummaryVi
         ? maskPiiText(`[OCR] ${ocrSummaryVi}`)
         : "[IMAGE_CONTEXT_SCAN]"
       : "[VIETQR_SCAN]";
+  const maskedInputSummary = rawMaskedSummary.slice(0, MAX_MASKED_SUMMARY_CHARS);
+
+  const persistedEvidenceBundle = {
+    ...merged.evidenceBundle,
+    urls: merged.evidenceBundle.urls.map((item) => ({
+      ...item,
+      rawUrl: sanitizeUrlForPersistence(item.rawUrl),
+    })),
+  };
 
   let caseId: string | null = null;
   let persisted = false;
   let caseStatus: "open" | "escalated" | "resolved" | null = null;
 
+  const dbWriteStartedAt = performance.now();
   try {
     const saved = await persistScanCaseWithIocs({
       maskedInputSummary,
       riskScore: merged.riskScore,
       verdict: merged.verdict,
       fallbackMode: merged.fallbackMode,
-      evidenceBundle: merged.evidenceBundle,
+      evidenceBundle: persistedEvidenceBundle,
       iocs: merged.iocs,
       status: "open",
     });
@@ -241,14 +295,25 @@ export async function POST(request: Request) {
     caseStatus = null;
     persisted = false;
   }
+  const dbWriteMs = Math.max(
+    0,
+    Math.round(performance.now() - dbWriteStartedAt)
+  );
 
   const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
+  const latencyBreakdown = {
+    dbReadMs,
+    tier1Ms,
+    aiMs,
+    dbWriteMs,
+  };
 
   return NextResponse.json(
     {
       caseId,
       persisted,
       caseStatus,
+      rulesUnavailable,
       verdict: merged.verdict,
       riskScore: merged.riskScore,
       fallbackMode: merged.fallbackMode,
@@ -256,6 +321,7 @@ export async function POST(request: Request) {
       tierUsed: merged.tierUsed,
       modelUsed: merged.modelUsed,
       latencyMs,
+      latencyBreakdown,
       maskedInputSummary,
       explanation: merged.explanation,
       explanationVi: merged.explanationVi,

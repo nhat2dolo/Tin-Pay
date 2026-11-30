@@ -1,4 +1,4 @@
-import { afterAll, afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { GET as getHealth } from "@/app/api/health/route";
 import {
   closeLocalPool,
@@ -276,5 +276,42 @@ describe("Slice 0 / 0.5 — Walking Skeleton & Hardening smoke checks", () => {
       status: "ok",
       db: { driver: "none", status: "unconfigured", latencyMs: 0 },
     });
+  });
+
+  it("parses OPS_ACCESS_CODE / OPS_SESSION_SECRET in getServerEnv and serves strict CSP with wasm-unsafe-eval in production", async () => {
+    const parsedEnv = getServerEnv({
+      OPS_ACCESS_CODE: "  ops-pass-2026  ",
+      OPS_SESSION_SECRET: "session-secret-xyz",
+      NODE_ENV: "production",
+    });
+    expect(parsedEnv.OPS_ACCESS_CODE).toBe("ops-pass-2026");
+    expect(parsedEnv.OPS_SESSION_SECRET).toBe("session-secret-xyz");
+
+    const blankEnv = getServerEnv({
+      OPS_ACCESS_CODE: "   ",
+      OPS_SESSION_SECRET: "",
+    });
+    expect(blankEnv.OPS_ACCESS_CODE).toBeUndefined();
+    expect(blankEnv.OPS_SESSION_SECRET).toBeUndefined();
+
+    const envMap = process.env as Record<string, string | undefined>;
+    try {
+      vi.resetModules();
+      envMap.NODE_ENV = "production";
+      const prodConfig = (await import("../next.config")).default;
+      const prodHeaderEntries = (await prodConfig.headers?.()) ?? [];
+      const prodCsp = prodHeaderEntries
+        .flatMap((entry) => entry.headers)
+        .find((h) => h.key === "Content-Security-Policy")?.value;
+
+      expect(prodCsp).toBeDefined();
+      expect(prodCsp).toContain("'wasm-unsafe-eval'");
+      expect(prodCsp).toContain("object-src 'none'");
+      expect(prodCsp).toContain("frame-ancestors 'none'");
+      expect(prodCsp).not.toContain("'unsafe-eval'");
+    } finally {
+      restoreEnvKey("NODE_ENV", ORIGINAL_NODE_ENV);
+      vi.resetModules();
+    }
   });
 });
