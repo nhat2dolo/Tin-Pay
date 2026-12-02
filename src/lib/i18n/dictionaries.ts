@@ -291,6 +291,41 @@ export interface Dictionary {
     rulesApproveDraftButton: string;
     rulesArchiveButton: string;
     rulesBacktestRowButton: string;
+    campaignBrief: {
+      triggerBtn: string;
+      drawerTitle: string;
+      reviewWarning: string;
+      tabVi: string;
+      tabEn: string;
+      closeBtn: string;
+      loading: string;
+      retryBtn: string;
+      tierLabel: string;
+      tierAiLabel: string;
+      tierDetLabel: string;
+      modelLabel: string;
+      deterministicModel: string;
+      latencyLabel: string;
+      factsHeading: string;
+      factCases: string;
+      factAvgRisk: string;
+      factWindow: string;
+      factVerdicts: string;
+      factPivotIocs: string;
+      factTopPatterns: string;
+      factNone: string;
+      tacticHeading: string;
+      actionsHeading: string;
+      customerAlertHeading: string;
+      regulatorNoteHeading: string;
+      copyBtn: string;
+      copiedBtn: string;
+      errorUnauthorized: string;
+      errorForbidden: string;
+      errorNotFound: string;
+      errorRateLimited: string;
+      errorGeneric: string;
+    };
     errors: {
       unauthorized: string;
       invalidPasscode: string;
@@ -647,6 +682,46 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       rulesApproveDraftButton: "Approve Live",
       rulesArchiveButton: "Archive",
       rulesBacktestRowButton: "Backtest",
+      campaignBrief: {
+        triggerBtn: "Brief AI",
+        drawerTitle: "Hồ sơ phân tích chiến dịch (Campaign Brief Copilot)",
+        reviewWarning: "AI soạn, cần chuyên viên duyệt trước khi phát hành",
+        tabVi: "VI · Tiếng Việt",
+        tabEn: "EN · Tiếng Anh",
+        closeBtn: "Đóng",
+        loading: "Đang tổng hợp số liệu xác thực từ DB và soạn Brief...",
+        retryBtn: "Thử lại",
+        tierLabel: "Tầng tổng hợp",
+        tierAiLabel: "Gemini Flash-Lite",
+        tierDetLabel: "Mẫu tất định (Fallback)",
+        modelLabel: "Model",
+        deterministicModel: "deterministic-v1",
+        latencyLabel: "Độ trễ",
+        factsHeading: "Bảng số liệu xác thực từ máy chủ (Server-Verified Facts)",
+        factCases: "Số ca hợp lệ",
+        factAvgRisk: "Điểm rủi ro TB",
+        factWindow: "Khung thời gian (UTC)",
+        factVerdicts: "Phân bổ Verdict",
+        factPivotIocs: "IOC trung tâm (đã mask PII)",
+        factTopPatterns: "Mẫu hành vi nổi bật",
+        factNone: "Chưa ghi nhận",
+        tacticHeading: "Tóm tắt thủ đoạn chiến dịch",
+        actionsHeading: "3 khuyến nghị hành động vận hành",
+        customerAlertHeading: "Thông báo khách hàng (0 PII · <= 280 ký tự)",
+        regulatorNoteHeading: "Bản nháp báo cáo rà soát (<= 600 ký tự)",
+        copyBtn: "Copy",
+        copiedBtn: "Đã copy",
+        errorUnauthorized:
+          "Phiên chuyên viên đã hết hạn (401). Vui lòng đăng nhập lại.",
+        errorForbidden:
+          "Yêu cầu bị từ chối bởi Origin Guard (403).",
+        errorNotFound:
+          "Không tìm thấy ca hợp lệ trong cơ sở dữ liệu (404).",
+        errorRateLimited:
+          "Đã chạm giới hạn tạo Brief (10 lần/phút). Vui lòng chờ ít giây rồi thử lại.",
+        errorGeneric:
+          "Không thể tạo Campaign Brief lúc này. Vui lòng thử lại.",
+      },
       errors: {
         unauthorized: "Phiên chuyên viên chưa kích hoạt hoặc đã hết hạn. Vui lòng đăng nhập lại.",
         invalidPasscode: "Mã truy cập Fraud Ops không đúng hoặc thiếu. Vui lòng kiểm tra lại.",
@@ -1004,6 +1079,47 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       rulesApproveDraftButton: "Approve Live",
       rulesArchiveButton: "Archive",
       rulesBacktestRowButton: "Backtest",
+      campaignBrief: {
+        triggerBtn: "Brief AI",
+        drawerTitle: "Campaign Intelligence Brief (AI Copilot)",
+        reviewWarning:
+          "AI soạn, cần chuyên viên duyệt trước khi phát hành · Analyst review required before release",
+        tabVi: "VI · Vietnamese",
+        tabEn: "EN · English",
+        closeBtn: "Close",
+        loading: "Aggregating verified DB cases and drafting campaign brief...",
+        retryBtn: "Retry",
+        tierLabel: "Synthesis Tier",
+        tierAiLabel: "Gemini Flash-Lite",
+        tierDetLabel: "Deterministic Fallback",
+        modelLabel: "Model",
+        deterministicModel: "deterministic-v1",
+        latencyLabel: "Latency",
+        factsHeading: "Server-Verified Campaign Facts",
+        factCases: "Verified Cases",
+        factAvgRisk: "Avg Risk Score",
+        factWindow: "Time Window (UTC)",
+        factVerdicts: "Verdict Breakdown",
+        factPivotIocs: "Pivot IOCs (PII-Masked)",
+        factTopPatterns: "Top Scam Patterns",
+        factNone: "None recorded",
+        tacticHeading: "Campaign Tactic Summary",
+        actionsHeading: "3 Recommended Ops Actions",
+        customerAlertHeading: "Customer Safety Alert (0 PII · <= 280 chars)",
+        regulatorNoteHeading: "Regulatory / Supervisory Draft Note (VI · <= 600 chars)",
+        copyBtn: "Copy",
+        copiedBtn: "Copied",
+        errorUnauthorized:
+          "Analyst session expired (401). Please sign in again.",
+        errorForbidden:
+          "Request blocked by Origin Guard (403).",
+        errorNotFound:
+          "No matching valid cases found in database (404).",
+        errorRateLimited:
+          "Brief rate limit reached (10/min). Please retry shortly.",
+        errorGeneric:
+          "Unable to generate Campaign Brief right now. Please retry.",
+      },
       errors: {
         unauthorized: "Analyst session missing or expired. Please sign in again.",
         invalidPasscode: "Invalid or missing Fraud Ops access code. Please retry.",
