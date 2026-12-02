@@ -6,6 +6,13 @@ import type {
 import type { ExtractedIoc } from "@/lib/core/rule-engine";
 import type { CaseStatus, FallbackMode, VerdictLevel } from "@/lib/db/schema";
 
+export interface IocSightingSummary {
+  entityType: "bank_account" | "phone" | "domain";
+  entityDisplay: string;
+  sightingCount: number;
+  lastSeenAt: string;
+}
+
 export interface AnalyzeApiResponse {
   caseId: string | null;
   persisted: boolean;
@@ -20,9 +27,11 @@ export interface AnalyzeApiResponse {
   latencyBreakdown?: {
     dbReadMs: number;
     tier1Ms: number;
+    reputationMs: number;
     aiMs: number;
     dbWriteMs: number;
   };
+  iocSightings?: IocSightingSummary[];
   rulesUnavailable?: boolean;
   maskedInputSummary: string;
   explanation: string;

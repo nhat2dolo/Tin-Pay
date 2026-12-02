@@ -1,10 +1,20 @@
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
 import type { HistoricalTransactionInput } from "@/lib/core/backtest";
 import type {
   WorkspaceCaseWithIocs,
   WorkspaceIocItem,
 } from "@/lib/core/entity-graph";
-import type { ActiveFraudRule, ExtractedIoc } from "@/lib/core/rule-engine";
+import {
+  isEligibleReputationIoc,
+  type ActiveFraudRule,
+  type ExtractedIoc,
+  type HighPrecisionIocType,
+  type IocSighting,
+} from "@/lib/core/rule-engine";
+import {
+  isKnownBenignVnDomain,
+  isOfficialVnDomain,
+} from "@/lib/core/url-forensics";
 import { getDb, type AppDb } from "@/lib/db/client";
 import {
   caseIocs,
@@ -687,4 +697,150 @@ export async function recordOpsAuditLog(
   } catch {
     return false;
   }
+}
+
+export type { HighPrecisionIocType, IocSighting };
+
+export interface GetIocSightingsOptions {
+  windowDays?: number;
+  now?: Date;
+}
+
+/**
+ * Looks up historical sightings across `case_iocs` joined with `scan_cases` (`COOLING_OFF` | `BLOCK`)
+ * within `windowDays` in a single Drizzle query (no `.transaction()`), leveraging `case_iocs_entity_lookup_idx`.
+ */
+export async function getIocSightings(
+  iocs: readonly ExtractedIoc[],
+  { windowDays = 30, now }: GetIocSightingsOptions = {},
+  db?: AppDb
+): Promise<IocSighting[]> {
+  if (iocs.length === 0 || !Number.isFinite(windowDays) || windowDays <= 0) {
+    return [];
+  }
+
+  const candidateMap = new Map<
+    string,
+    {
+      entityType: HighPrecisionIocType;
+      entityKey: string;
+      entityDisplay: string;
+    }
+  >();
+
+  for (const ioc of iocs) {
+    if (!isEligibleReputationIoc(ioc)) {
+      continue;
+    }
+    const cleanKey = ioc.entityKey.trim();
+    if (!cleanKey) {
+      continue;
+    }
+    const mapKey = `${ioc.entityType}:${cleanKey}`;
+    if (!candidateMap.has(mapKey)) {
+      candidateMap.set(mapKey, {
+        entityType: ioc.entityType,
+        entityKey: cleanKey,
+        entityDisplay: ioc.entityDisplay.trim(),
+      });
+    }
+  }
+
+  // Bound OR-clause cardinality against phone-stuffed text payloads (Neon HTTP safety)
+  const candidates = Array.from(candidateMap.values()).slice(0, 25);
+  if (candidates.length === 0) {
+    return [];
+  }
+
+  if (!db && !getServerEnv().DATABASE_URL) {
+    return [];
+  }
+
+  const targetDb = db ?? getDb();
+  const nowMs = (now ?? new Date()).getTime();
+  const cutoff = new Date(nowMs - windowDays * 24 * 60 * 60 * 1000);
+
+  const entityLookupPredicate =
+    candidates.length === 1
+      ? and(
+          eq(caseIocs.entityType, candidates[0]!.entityType),
+          eq(caseIocs.entityKey, candidates[0]!.entityKey)
+        )
+      : or(
+          ...candidates.map((c) =>
+            and(
+              eq(caseIocs.entityType, c.entityType),
+              eq(caseIocs.entityKey, c.entityKey)
+            )
+          )
+        );
+
+  const rows = await targetDb
+    .select({
+      entityType: caseIocs.entityType,
+      entityKey: caseIocs.entityKey,
+      entityDisplay: sql<string>`max(${caseIocs.entityDisplay})`,
+      sightingCount: sql<number>`count(distinct ${caseIocs.caseId})::int`,
+      lastSeenAt: sql<Date | string>`max(${scanCases.createdAt})`,
+    })
+    .from(caseIocs)
+    .innerJoin(scanCases, eq(caseIocs.caseId, scanCases.id))
+    .where(
+      and(
+        entityLookupPredicate,
+        inArray(scanCases.verdict, ["COOLING_OFF", "BLOCK"]),
+        gte(scanCases.createdAt, cutoff)
+      )
+    )
+    .groupBy(caseIocs.entityType, caseIocs.entityKey)
+    .orderBy(
+      desc(sql`count(distinct ${caseIocs.caseId})`),
+      desc(sql`max(${scanCases.createdAt})`)
+    );
+
+  const results: IocSighting[] = [];
+  for (const row of rows) {
+    if (
+      row.entityType !== "bank_account" &&
+      row.entityType !== "phone" &&
+      row.entityType !== "domain"
+    ) {
+      continue;
+    }
+    const count = Number(row.sightingCount);
+    if (!Number.isFinite(count) || count < 1) {
+      continue;
+    }
+
+    const fallbackDisplay =
+      candidateMap.get(`${row.entityType}:${row.entityKey}`)?.entityDisplay ??
+      "";
+    const display = (row.entityDisplay || fallbackDisplay).trim();
+    if (
+      row.entityType === "domain" &&
+      (!display ||
+        isOfficialVnDomain(display) ||
+        isKnownBenignVnDomain(display))
+    ) {
+      continue;
+    }
+
+    const parsedLastSeen =
+      row.lastSeenAt instanceof Date
+        ? row.lastSeenAt
+        : new Date(row.lastSeenAt);
+    const safeLastSeen = Number.isNaN(parsedLastSeen.getTime())
+      ? new Date(nowMs)
+      : parsedLastSeen;
+
+    results.push({
+      entityType: row.entityType,
+      entityKey: row.entityKey,
+      entityDisplay: display,
+      sightingCount: Math.floor(count),
+      lastSeenAt: safeLastSeen,
+    });
+  }
+
+  return results;
 }

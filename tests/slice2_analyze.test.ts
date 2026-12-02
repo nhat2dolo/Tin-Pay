@@ -27,6 +27,7 @@ import type { AppDb } from "@/lib/db/client";
 import {
   escalateScanCase,
   getActiveFraudRules,
+  getIocSightings,
   persistScanCaseWithIocs,
 } from "@/lib/db/queries";
 import { buildSeedDataset } from "@/lib/db/seed-data";
@@ -55,6 +56,7 @@ vi.mock("@/lib/db/queries", async (importOriginal) => {
   return {
     ...actual,
     getActiveFraudRules: vi.fn(),
+    getIocSightings: vi.fn(),
     persistScanCaseWithIocs: vi.fn(),
     escalateScanCase: vi.fn(),
   };
@@ -117,6 +119,7 @@ beforeEach(() => {
   resetRateLimitStore();
   mockGenerateContent.mockReset();
   vi.mocked(getActiveFraudRules).mockReset().mockResolvedValue([]);
+  vi.mocked(getIocSightings).mockReset().mockResolvedValue([]);
   vi.mocked(persistScanCaseWithIocs)
     .mockReset()
     .mockResolvedValue({

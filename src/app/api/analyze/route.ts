@@ -4,12 +4,15 @@ import { analyzeWithGeminiCircuitBreaker } from "@/lib/core/gemini-analyzer";
 import { maskPersonName, maskPiiText } from "@/lib/core/prompt-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
 import {
+  applyIocReputation,
   evaluateTier1Scan,
+  isEligibleReputationIoc,
   type ActiveFraudRule,
 } from "@/lib/core/rule-engine";
 import { MAX_VIETQR_PAYLOAD_LENGTH } from "@/lib/core/vietqr";
 import {
   getActiveFraudRules,
+  getIocSightings,
   persistScanCaseWithIocs,
 } from "@/lib/db/queries";
 
@@ -240,6 +243,49 @@ export async function POST(request: Request) {
   }
   const tier1Ms = Math.max(0, Math.round(performance.now() - tier1StartedAt));
 
+  // Cross-case IOC reputation lookup BEFORE Gemini & persistence (never self-counts current scan)
+  const reputationStartedAt = performance.now();
+  let iocSightings: Array<{
+    entityType: "bank_account" | "phone" | "domain";
+    entityDisplay: string;
+    sightingCount: number;
+    lastSeenAt: string;
+  }> = [];
+  try {
+    const rawSightings = await getIocSightings(tier1.iocs, { windowDays: 30 });
+    const eligibleSightings = rawSightings.filter(
+      (item) =>
+        isEligibleReputationIoc(item) &&
+        Number.isFinite(item.sightingCount) &&
+        Math.floor(item.sightingCount) >= 1
+    );
+    if (eligibleSightings.length > 0) {
+      tier1 = applyIocReputation(tier1, eligibleSightings);
+      iocSightings = eligibleSightings.slice(0, 5).map((item) => {
+        const parsedDate =
+          item.lastSeenAt instanceof Date
+            ? item.lastSeenAt
+            : new Date(item.lastSeenAt);
+        const safeIso = Number.isNaN(parsedDate.getTime())
+          ? new Date(0).toISOString()
+          : parsedDate.toISOString();
+        return {
+          entityType: item.entityType,
+          entityDisplay: maskPiiText(item.entityDisplay.trim()),
+          sightingCount: Math.floor(item.sightingCount),
+          lastSeenAt: safeIso,
+        };
+      });
+    }
+  } catch {
+    // Fail-open: DB error or missing configuration must never break HTTP 200
+    iocSightings = [];
+  }
+  const reputationMs = Math.max(
+    0,
+    Math.round(performance.now() - reputationStartedAt)
+  );
+
   const aiStartedAt = performance.now();
   const merged = await analyzeWithGeminiCircuitBreaker({
     tier1,
@@ -318,6 +364,7 @@ export async function POST(request: Request) {
   const latencyBreakdown = {
     dbReadMs,
     tier1Ms,
+    reputationMs,
     aiMs,
     dbWriteMs,
   };
@@ -336,6 +383,7 @@ export async function POST(request: Request) {
       modelUsed: merged.modelUsed,
       latencyMs,
       latencyBreakdown,
+      iocSightings,
       maskedInputSummary,
       explanation: merged.explanation,
       explanationVi: merged.explanationVi,

@@ -79,6 +79,7 @@ export function VerdictPanel({
     locale === "en"
       ? result.evidenceBundle.reverseQuestions.en
       : result.evidenceBundle.reverseQuestions.vi;
+  const iocSightings = result.iocSightings ?? [];
 
   const handleEscalate = async () => {
     if (!result.caseId || !result.persisted) {
@@ -147,6 +148,7 @@ export function VerdictPanel({
       extractedChatSummaryEn: result.extractedChatSummaryEn,
       reverseQuestions: result.evidenceBundle.reverseQuestions,
       iocs: result.iocs,
+      iocSightings,
       evidenceBundle: result.evidenceBundle,
     };
 
@@ -179,6 +181,32 @@ export function VerdictPanel({
             {t.shield.riskScoreLabel}: {result.riskScore}/100
           </div>
         </div>
+
+        {iocSightings.length > 0 && (
+          <div
+            role="alert"
+            className="mt-4 rounded-xl border border-amber-400/90 bg-amber-100/90 p-3.5 text-amber-950 shadow-xs"
+          >
+            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-amber-900">
+              <AlertTriangle
+                className="h-4 w-4 shrink-0 text-amber-700"
+                aria-hidden="true"
+              />
+              <span>{t.shield.iocReputationHeading}</span>
+            </div>
+            <ul className="mt-1.5 space-y-1 text-sm leading-6 font-semibold text-amber-950">
+              {iocSightings.map((sighting, idx) => (
+                <li
+                  key={`${sighting.entityType}:${sighting.entityDisplay}:${idx}`}
+                >
+                  {t.shield.iocReputationItem
+                    .replace("{entity}", sighting.entityDisplay)
+                    .replace("{count}", String(sighting.sightingCount))}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <div className="mt-4">
           <h2 className="text-sm font-bold uppercase tracking-wide opacity-80">

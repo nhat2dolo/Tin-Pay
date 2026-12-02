@@ -96,6 +96,8 @@ export interface Dictionary {
       BLOCK: string;
     };
     riskScoreLabel: string;
+    iocReputationHeading: string;
+    iocReputationItem: string;
     ocrContextHeading: string;
     ocrRecipientLabel: string;
     explanationHeading: string;
@@ -422,6 +424,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         BLOCK: "CHẶN KHẨN CẤP · Nguy cơ lừa đảo rất cao",
       },
       riskScoreLabel: "Điểm rủi ro",
+      iocReputationHeading: "Cảnh báo lịch sử thực thể (30 ngày qua)",
+      iocReputationItem:
+        "Thực thể {entity} đã xuất hiện trong {count} ca cảnh báo khác trong 30 ngày qua",
       ocrContextHeading: "Ngữ cảnh AI đọc từ ảnh chụp (đã che PII)",
       ocrRecipientLabel: "Tên người nhận đọc được từ ảnh",
       explanationHeading: "Giải thích dễ hiểu cho người chuyển tiền",
@@ -776,6 +781,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         BLOCK: "BLOCK · Stop Transfer Immediately",
       },
       riskScoreLabel: "Risk Score",
+      iocReputationHeading: "Entity Reputation Alert (Past 30 Days)",
+      iocReputationItem:
+        "Entity {entity} has appeared in {count} other high-risk alert case(s) in the past 30 days",
       ocrContextHeading: "AI OCR context from screenshot (PII-masked)",
       ocrRecipientLabel: "Recipient name read from image",
       explanationHeading: "Plain-language explanation",

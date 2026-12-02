@@ -93,6 +93,7 @@ vi.mock("@/lib/db/queries", () => {
           action: r.action,
         }));
     }),
+    getIocSightings: vi.fn(async () => []),
     persistScanCaseWithIocs: vi.fn(async (params) => {
       inMemoryStore.caseCounter += 1;
       const suffix = String(inMemoryStore.caseCounter).padStart(12, "0");

@@ -12,6 +12,8 @@ import {
 import {
   analyzeUrl,
   extractUrlsFromText,
+  isKnownBenignVnDomain,
+  isOfficialVnDomain,
   type UrlForensicResult,
 } from "@/lib/core/url-forensics";
 import { parseVietQr, type VietQrParseResult } from "@/lib/core/vietqr";
@@ -54,6 +56,19 @@ export interface ExtractedIoc {
   entityType: IocEntityType;
   entityKey: string;
   entityDisplay: string;
+}
+
+export type HighPrecisionIocType = Extract<
+  IocEntityType,
+  "bank_account" | "phone" | "domain"
+>;
+
+export interface IocSighting {
+  entityType: HighPrecisionIocType;
+  entityKey: string;
+  entityDisplay: string;
+  sightingCount: number;
+  lastSeenAt: Date;
 }
 
 export interface Tier1ScanResult {
@@ -1095,5 +1110,196 @@ export function evaluateTier1Scan(rawInput: Tier1ScanInput): Tier1ScanResult {
     matchedRuleIds,
     iocs: Array.from(iocMap.values()),
     evidenceBundle,
+  };
+}
+
+function extractCandidateHostname(raw: string): string {
+  const trimmed = raw.trim().toLowerCase().replace(/\.+$/, "");
+  if (!trimmed) return "";
+  if (trimmed.includes("://") || trimmed.includes("/")) {
+    try {
+      const candidate = /^[a-z][a-z0-9+.-]*:\/\//.test(trimmed)
+        ? trimmed
+        : `https://${trimmed}`;
+      return new URL(candidate).hostname.toLowerCase().replace(/\.+$/, "");
+    } catch {
+      return (trimmed.split("/")[0] ?? "").replace(/\.+$/, "");
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Filters IOCs eligible for cross-case reputation scoring:
+ * strictly high-precision types (`bank_account`, `phone`, `domain`) excluding official & known-benign VN domains.
+ */
+export function isEligibleReputationIoc<
+  T extends {
+    entityType: string;
+    entityKey?: string;
+    entityDisplay: string;
+  },
+>(ioc: T): ioc is T & { entityType: HighPrecisionIocType } {
+  if (
+    ioc.entityType !== "bank_account" &&
+    ioc.entityType !== "phone" &&
+    ioc.entityType !== "domain"
+  ) {
+    return false;
+  }
+
+  if (ioc.entityType === "domain") {
+    const displayHost = extractCandidateHostname(ioc.entityDisplay);
+    const keyHost = ioc.entityKey?.includes(".")
+      ? extractCandidateHostname(ioc.entityKey)
+      : "";
+    if (!displayHost && !keyHost) {
+      return false;
+    }
+    if (
+      displayHost &&
+      (isOfficialVnDomain(displayHost) || isKnownBenignVnDomain(displayHost))
+    ) {
+      return false;
+    }
+    if (
+      keyHost &&
+      (isOfficialVnDomain(keyHost) || isKnownBenignVnDomain(keyHost))
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+export function computeIocReputationWeight(
+  entityType: HighPrecisionIocType,
+  sightingCount: number
+): number {
+  const count = Math.floor(sightingCount);
+  if (!Number.isFinite(count) || count < 1) {
+    return 0;
+  }
+  const n = Math.min(4, count);
+  if (entityType === "domain") {
+    return Math.min(55, 25 + 10 * (n - 1));
+  }
+  return Math.min(65, 30 + 15 * (n - 1));
+}
+
+function reconstructQrScore(bundle: EvidenceBundleJson): number {
+  const qr = bundle.vietqr;
+  if (!qr) return 0;
+
+  let score = 0;
+  const hasNonPaymentSignal = bundle.heuristicSignals.some(
+    (s) => s.code === "NON_PAYMENT_QR_PAYLOAD"
+  );
+  if (!qr.crcValid) {
+    if (!hasNonPaymentSignal) {
+      score += 45;
+    }
+  } else if (!qr.isValid) {
+    if (qr.errorCode !== "MISSING_TAG_38") {
+      score += 35;
+    }
+  }
+
+  if (qr.warnings.includes("NON_VN_COUNTRY")) score += 20;
+  if (qr.warnings.includes("NON_VND_CURRENCY")) score += 20;
+  if (qr.warnings.includes("DYNAMIC_PREFILLED_AMOUNT")) score += 10;
+  if (qr.warnings.includes("SUSPICIOUS_MERCHANT_NAME_BIDI")) score += 25;
+
+  return score;
+}
+
+/**
+ * Pure Tier 1 reputation fusion over historical risky `case_iocs` sightings:
+ * - Adds `IOC_SIGHTED_IN_RISKY_CASES` (`category: "ioc_reputation"`) signals fused via Noisy-OR.
+ * - Enforces hard ceiling `79` (`COOLING_OFF`) so reputation alone never produces `BLOCK`.
+ * - Enforces monotonic floor (`>= tier1.riskScore` and `>= tier1.verdict`) so Tier 1 is never weakened.
+ */
+export function applyIocReputation(
+  tier1: Tier1ScanResult,
+  sightings: readonly IocSighting[]
+): Tier1ScanResult {
+  if (sightings.length === 0) {
+    return tier1;
+  }
+
+  const deduped = new Map<string, IocSighting>();
+  for (const item of sightings) {
+    if (!isEligibleReputationIoc(item)) {
+      continue;
+    }
+    const count = Math.floor(item.sightingCount);
+    if (!Number.isFinite(count) || count < 1) {
+      continue;
+    }
+    const mapKey = `${item.entityType}:${item.entityKey.trim() || item.entityDisplay.trim().toLowerCase()}`;
+    const prev = deduped.get(mapKey);
+    if (!prev || count > prev.sightingCount) {
+      deduped.set(mapKey, {
+        ...item,
+        sightingCount: count,
+      });
+    }
+  }
+
+  if (deduped.size === 0) {
+    return tier1;
+  }
+
+  const reputationSignals: EvidenceHeuristicSignalJson[] = [];
+  for (const item of deduped.values()) {
+    const weight = computeIocReputationWeight(
+      item.entityType,
+      item.sightingCount
+    );
+    if (weight <= 0) {
+      continue;
+    }
+    const safeDisplay = maskPiiText(
+      item.entityDisplay.trim() || item.entityType
+    );
+    reputationSignals.push({
+      code: "IOC_SIGHTED_IN_RISKY_CASES",
+      category: "ioc_reputation",
+      weight,
+      detail: `${item.entityType} (${safeDisplay}) sighted in ${item.sightingCount} prior high-risk case(s)`,
+    });
+  }
+
+  if (reputationSignals.length === 0) {
+    return tier1;
+  }
+
+  const nextHeuristicSignals: EvidenceHeuristicSignalJson[] = [
+    ...tier1.evidenceBundle.heuristicSignals,
+    ...reputationSignals,
+  ];
+  const maxUrlScore = tier1.evidenceBundle.urls.reduce(
+    (max, item) => Math.max(max, item.riskScore),
+    0
+  );
+  const qrScore = reconstructQrScore(tier1.evidenceBundle);
+  const fusedScore = computeNoisyOrRiskScore([
+    maxUrlScore,
+    qrScore,
+    ...nextHeuristicSignals.map((sig) => sig.weight),
+  ]);
+
+  const nextScore = Math.max(tier1.riskScore, Math.min(fusedScore, 79));
+  const nextVerdict = maxVerdict(tier1.verdict, verdictFromScore(nextScore));
+
+  return {
+    ...tier1,
+    riskScore: nextScore,
+    verdict: nextVerdict,
+    evidenceBundle: {
+      ...tier1.evidenceBundle,
+      heuristicSignals: nextHeuristicSignals,
+    },
   };
 }
