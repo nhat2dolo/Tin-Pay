@@ -2,7 +2,7 @@
 
 import "@xyflow/react/dist/style.css";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
   Background,
   Controls,
@@ -11,7 +11,8 @@ import {
   type Edge as FlowEdge,
   type Node as FlowNode,
 } from "@xyflow/react";
-import { GitBranch, Network, Play } from "lucide-react";
+import { GitBranch, Loader2, Network, Play, Sparkles } from "lucide-react";
+import type { CampaignBriefResult } from "@/lib/core/campaign-brief";
 import type {
   FraudEntityGraphData,
   FraudEntityGraphNode,
@@ -19,6 +20,7 @@ import type {
 } from "@/lib/core/entity-graph";
 import type { RulePatternType } from "@/lib/db/schema";
 import { useLocale } from "@/lib/i18n/locale-store";
+import { CampaignBriefDrawer } from "@/components/workspace/campaign-brief-drawer";
 import { extractBankBinFromDisplay } from "@/components/workspace/types";
 
 interface EntityGraphPanelProps {
@@ -40,8 +42,89 @@ export function EntityGraphPanel({
   onSelectCaseForBacktest,
   onLoadIocIntoCustomBacktest,
 }: EntityGraphPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [briefDrawerOpen, setBriefDrawerOpen] = useState(false);
+  const [activeBriefCampaign, setActiveBriefCampaign] = useState<{
+    id: string;
+    caseIds: string[];
+  } | null>(null);
+  const [briefResult, setBriefResult] = useState<CampaignBriefResult | null>(
+    null
+  );
+  const [isBriefLoading, setIsBriefLoading] = useState(false);
+  const [briefError, setBriefError] = useState<string | null>(null);
+  const briefReqSeqRef = useRef(0);
+
+  const requestCampaignBrief = useCallback(
+    async (campaign: { id: string; caseIds: string[] }) => {
+      const seq = briefReqSeqRef.current + 1;
+      briefReqSeqRef.current = seq;
+      setActiveBriefCampaign({
+        id: campaign.id,
+        caseIds: [...campaign.caseIds],
+      });
+      setBriefDrawerOpen(true);
+      setIsBriefLoading(true);
+      setBriefError(null);
+      setBriefResult(null);
+
+      try {
+        const res = await fetch("/api/workspace/campaigns/brief", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            caseIds: campaign.caseIds.slice(0, 20),
+            locale,
+          }),
+        });
+
+        if (briefReqSeqRef.current !== seq) return;
+
+        if (res.status === 401) {
+          setBriefError(t.workspace.campaignBrief.errorUnauthorized);
+          return;
+        }
+        if (res.status === 403) {
+          setBriefError(t.workspace.campaignBrief.errorForbidden);
+          return;
+        }
+        if (res.status === 404) {
+          setBriefError(t.workspace.campaignBrief.errorNotFound);
+          return;
+        }
+        if (res.status === 429) {
+          setBriefError(t.workspace.campaignBrief.errorRateLimited);
+          return;
+        }
+        if (!res.ok) {
+          setBriefError(t.workspace.campaignBrief.errorGeneric);
+          return;
+        }
+
+        const payload = (await res.json()) as CampaignBriefResult & {
+          ok: true;
+        };
+        if (briefReqSeqRef.current !== seq) return;
+        setBriefResult(payload);
+      } catch {
+        if (briefReqSeqRef.current !== seq) return;
+        setBriefError(t.workspace.campaignBrief.errorGeneric);
+      } finally {
+        if (briefReqSeqRef.current === seq) {
+          setIsBriefLoading(false);
+        }
+      }
+    },
+    [
+      locale,
+      t.workspace.campaignBrief.errorForbidden,
+      t.workspace.campaignBrief.errorGeneric,
+      t.workspace.campaignBrief.errorNotFound,
+      t.workspace.campaignBrief.errorRateLimited,
+      t.workspace.campaignBrief.errorUnauthorized,
+    ]
+  );
 
   const flowNodes = useMemo<GraphFlowNode[]>(() => {
     return graph.nodes.map((node) => {
@@ -177,6 +260,30 @@ export function EntityGraphPanel({
                   >
                     <Play className="h-3 w-3" aria-hidden="true" />
                     <span>{t.workspace.graphCampaignBacktestBtn}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={
+                      isBriefLoading && activeBriefCampaign?.id === campaign.id
+                    }
+                    onClick={() =>
+                      void requestCampaignBrief({
+                        id: campaign.id,
+                        caseIds: campaign.caseIds,
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-amber-400 bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-950 transition hover:bg-amber-100 disabled:opacity-60"
+                  >
+                    {isBriefLoading &&
+                    activeBriefCampaign?.id === campaign.id ? (
+                      <Loader2
+                        className="h-3 w-3 animate-spin"
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>{t.workspace.campaignBrief.triggerBtn}</span>
                   </button>
                 </div>
               );
@@ -320,6 +427,22 @@ export function EntityGraphPanel({
           )}
         </aside>
       </div>
+
+      <CampaignBriefDrawer
+        key={`${activeBriefCampaign?.id ?? "closed"}-${locale}`}
+        open={briefDrawerOpen}
+        campaignId={activeBriefCampaign?.id ?? null}
+        brief={briefResult}
+        isLoading={isBriefLoading}
+        errorMessage={briefError}
+        initialContentLang={locale}
+        onClose={() => setBriefDrawerOpen(false)}
+        onRetry={() => {
+          if (activeBriefCampaign) {
+            void requestCampaignBrief(activeBriefCampaign);
+          }
+        }}
+      />
     </section>
   );
 }
