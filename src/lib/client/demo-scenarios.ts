@@ -42,12 +42,14 @@ export const DEMO_SCENARIOS: readonly DemoScenario[] = [
   },
   {
     id: "scam-ctv-task",
-    expectedBadge: "WARN",
+    expectedBadge: "COOLING_OFF",
     titleVi: "3. CTV Chốt đơn / Nâng cấp VIP",
     titleEn: "3. Task Scam / VIP Upgrade",
-    summaryVi: "Tuyển CTV làm nhiệm vụ hoa hồng cao, yêu cầu nạp tiền nâng cấp gói.",
-    summaryEn: "Recruits task agents promising high commission after VIP deposit.",
-    text: "Đơn hàng CTV làm nhiệm vụ chốt đơn VIP3 đã sẵn sàng, bạn chuyển cọc để nâng cấp gói và rút tiền gốc kèm hoa hồng cao 25% ngay hôm nay.",
+    summaryVi:
+      "Tuyển CTV làm nhiệm vụ hoa hồng cao, yêu cầu nạp tiền nâng cấp gói kèm áp lực 15 phút.",
+    summaryEn:
+      "Recruits task agents promising high commission after a VIP deposit, with a 15-minute pressure deadline.",
+    text: "Đơn hàng CTV làm nhiệm vụ chốt đơn VIP3 đã sẵn sàng, bạn chuyển cọc để nâng cấp gói và rút tiền gốc kèm hoa hồng cao 25% ngay hôm nay. Bạn phải chuyển trong 15 phút nếu không sẽ mất toàn bộ vốn.",
     rawQrPayload:
       "00020101021238560010A0000007270126000697042301120239998887770208QRIBFTTA5303704540758000005802VN62210817Nang cap don VIP36304DD1C",
     urls: [],

@@ -11,6 +11,8 @@ const serverEnvSchema = z.object({
   OPS_ACCESS_CODE: z.string().min(1).optional(),
   OPS_SESSION_SECRET: z.string().min(1).optional(),
   OPS_LOGIN_WEBHOOK_URL: z.string().min(1).optional(),
+  PARTNER_API_KEY: z.string().min(1).optional(),
+  GEMINI_DAILY_CAP: z.coerce.number().int().positive().max(100_000).optional(),
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
 });
 
@@ -46,6 +48,8 @@ export function getServerEnv(
     OPS_LOGIN_WEBHOOK_URL: normalizeOptionalEnvValue(
       source.OPS_LOGIN_WEBHOOK_URL
     ),
+    PARTNER_API_KEY: normalizeOptionalEnvValue(source.PARTNER_API_KEY),
+    GEMINI_DAILY_CAP: normalizeOptionalEnvValue(source.GEMINI_DAILY_CAP),
     NODE_ENV: normalizeOptionalEnvValue(source.NODE_ENV),
   });
 }

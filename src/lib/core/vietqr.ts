@@ -57,6 +57,12 @@ export type VietQrErrorCode =
   | "INVALID_NAPAS_GUID"
   | "MISSING_BENEFICIARY_DATA";
 
+/** Wallet brand inferred from the NAPAS beneficiary BIN + account prefix / reference label. */
+export type WalletProvider = "momo" | "zalopay";
+
+/** BVBank BIN used by MoMo / ZaloPay wallet-to-bank VietQR (`99MM...` / `99ZP...` virtual accounts). */
+export const WALLET_QR_BANK_BIN = "970454";
+
 export interface VietQrParseResult {
   isValid: boolean;
   crcValid: boolean;
@@ -77,6 +83,9 @@ export interface VietQrParseResult {
   countryCode: string | null;
   merchantName: string | null;
   purpose: string | null;
+  /** Tag 62 sub-tag 05 (Reference Label), e.g. `MOMOW2W...` on MoMo wallet-to-wallet QR. */
+  referenceLabel: string | null;
+  walletProvider: WalletProvider | null;
 }
 
 interface TlvParseResult {
@@ -153,6 +162,8 @@ export function buildVietQrPayload(params: {
   serviceCode?: "QRIBFTTA" | "QRIBFTTC" | string | null;
   amountVnd?: number;
   purpose?: string;
+  /** Tag 62 sub-tag 05 (Reference Label), emitted before sub-tag 08 per EMVCo ordering. */
+  referenceLabel?: string;
   merchantName?: string;
   isDynamic?: boolean;
   currencyCode?: string;
@@ -186,12 +197,42 @@ export function buildVietQrPayload(params: {
     parts.push(formatTlv("59", params.merchantName));
   }
 
-  if (params.purpose) {
-    parts.push(formatTlv("62", formatTlv("08", params.purpose)));
+  if (params.purpose || params.referenceLabel) {
+    const additionalData =
+      (params.referenceLabel ? formatTlv("05", params.referenceLabel) : "") +
+      (params.purpose ? formatTlv("08", params.purpose) : "");
+    parts.push(formatTlv("62", additionalData));
   }
 
   const withoutCrc = `${parts.join("")}6304`;
   return `${withoutCrc}${computeCrc16CcittFalse(withoutCrc)}`;
+}
+
+/**
+ * Detects MoMo / ZaloPay wallet VietQR. Both route through BVBank BIN `970454`:
+ * - `momo`: account starts with `99MM` or Reference Label starts with `MOMOW2W`.
+ * - `zalopay`: account starts with `99ZP`.
+ * Matching is case-insensitive. This is a display/telemetry hint only, not an authenticity proof.
+ */
+function detectWalletProvider(
+  bankBin: string | null,
+  accountNumber: string | null,
+  referenceLabel: string | null
+): WalletProvider | null {
+  if (bankBin !== WALLET_QR_BANK_BIN) {
+    return null;
+  }
+
+  const account = accountNumber?.toUpperCase() ?? "";
+  const label = referenceLabel?.toUpperCase() ?? "";
+
+  if (account.startsWith("99MM") || label.startsWith("MOMOW2W")) {
+    return "momo";
+  }
+  if (account.startsWith("99ZP")) {
+    return "zalopay";
+  }
+  return null;
 }
 
 function invalidResult(
@@ -218,6 +259,8 @@ function invalidResult(
     countryCode: null,
     merchantName: null,
     purpose: null,
+    referenceLabel: null,
+    walletProvider: null,
   };
 }
 
@@ -350,11 +393,13 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
   }
 
   let purpose: string | null = null;
+  let referenceLabel: string | null = null;
   const tag62Raw = rootTlv.tags.get("62");
   if (tag62Raw) {
     const tag62 = parseTlvMap(tag62Raw);
     if (tag62.ok) {
       purpose = tag62.tags.get("08")?.trim() || null;
+      referenceLabel = tag62.tags.get("05")?.trim() || null;
     } else if (tag62.errorCode === "DUPLICATE_TLV_TAG") {
       return invalidResult("DUPLICATE_TLV_TAG", true);
     } else {
@@ -386,5 +431,7 @@ export function parseVietQr(rawInput: string): VietQrParseResult {
     countryCode,
     merchantName,
     purpose,
+    referenceLabel,
+    walletProvider: detectWalletProvider(bankBin, accountNumber, referenceLabel),
   };
 }
