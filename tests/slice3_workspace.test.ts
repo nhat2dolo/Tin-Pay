@@ -719,7 +719,7 @@ describe("Slice 3 — Fraud Entity Graph & Deterministic/AI Rule Proposer", () =
           name: "Broad VCB BIN 970436",
           patternType: "bank_bin",
           patternValue: "970436",
-          action: "BLOCK",
+          action: "WARN",
         }),
       })
     );
@@ -731,7 +731,7 @@ describe("Slice 3 — Fraud Entity Graph & Deterministic/AI Rule Proposer", () =
     };
     expect(highFprBody.error).toBe("HIGH_FALSE_POSITIVE_GUARD");
     expect(highFprBody.falsePositiveRate).toBeGreaterThan(0.1);
-    expect(highFprBody.falsePositives).toBe(3);
+    expect(highFprBody.falsePositives).toBeGreaterThanOrEqual(3);
 
     // Confirmed override succeeds
     const confirmedRes = await approveRulePost(

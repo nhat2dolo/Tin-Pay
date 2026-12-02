@@ -297,6 +297,7 @@ export interface Dictionary {
       validation: string;
       highFprGuard: string;
       shortKeyword: string;
+        ruleUnsafe: string;
       rateLimited: string;
     };
   };
@@ -374,7 +375,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       uploadHeading: "Tải ảnh chụp Zalo / SMS / Bill / VietQR",
       uploadPrompt: "Chọn ảnh chụp màn hình (JPEG, PNG, WebP)",
       uploadRules:
-        "Ảnh gốc <= 15MB. Trình duyệt giải mã QR bằng zxing-wasm tự chủ trước khi nén xuống < 600KB. Theo NĐ 13/2023/NĐ-CP: không lưu ảnh gốc lên máy chủ; CCCD/SĐT/STK được ẩn danh trước khi ghi.",
+        "Ảnh gốc <= 15MB. Trình duyệt giải mã QR bằng zxing-wasm tự chủ trước khi nén xuống < 600KB. Ảnh đã nén và nội dung bạn nhập được gửi tới Google Gemini để phân tích. Theo NĐ 13/2023/NĐ-CP: không lưu ảnh gốc lên máy chủ; CCCD/SĐT/STK/email được ẩn danh trước khi ghi.",
       uploadProcessing: "Đang đọc mã QR trên ảnh gốc và tối ưu dung lượng...",
       uploadClear: "Gỡ ảnh",
       qrFromOriginalOk: "Đã giải mã VietQR trực tiếp từ ảnh gốc",
@@ -527,12 +528,12 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       syncIdlePaused: "Đã tự dừng polling sau 10 phút không thao tác (Neon Guard)",
       syncHidden: "Tạm ngưng khi tab bị ẩn (Neon Guard)",
       lastSyncedLabel: "Cập nhật lúc",
-      seedButton: "Nạp Seed (35 GD + 3 Rule)",
+      seedButton: "Nạp Seed (65 GD + 3 Rule)",
       seedingButton: "Đang nạp Seed...",
       seedSuccess: "Đã nạp sẵn dữ liệu lịch sử & quy tắc mẫu (idempotent).",
       seedBannerTitle: "Chưa có tập giao dịch lịch sử để chạy Historical Backtest",
       seedBannerBody:
-        "Bấm nạp nhanh 35 giao dịch đã ẩn danh PII (20 sạch + 15 lừa đảo 5 kịch bản VN) và 3 rule mẫu để đo tỷ lệ chặn nhầm trước khi Approve.",
+        "Bấm nạp nhanh 65 giao dịch đã ẩn danh PII (50 sạch + 15 lừa đảo 5 kịch bản VN) và 3 rule mẫu để đo tỷ lệ chặn nhầm trước khi Approve.",
       approveSuccessTitle: "Đã kích hoạt Rule LIVE trên PostgreSQL",
       approveSuccessBody:
         "Quy tắc vừa duyệt đã có hiệu lực chặn tức thì (< 50ms) ở Tầng 1 của Surface 1 (Zero RAM Cache).",
@@ -617,9 +618,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backtestMetricRecall: "Recall",
       backtestCleanRefsLabel: "Mã giao dịch sạch bị chặn nhầm",
       backtestHighFprWarning:
-        "CẢNH BÁO RỦI RO CHẶN NHẦM CAO (> 10%): Rule này đang ảnh hưởng nhiều giao dịch sạch. Bạn phải xác nhận rõ trước khi đẩy Live.",
+        "CẢNH BÁO CHẶN NHẦM: Rule này đang chặn giao dịch sạch trong tập lịch sử. Bạn phải xác nhận rõ trước khi đẩy Live.",
       backtestConfirmHighFprLabel:
-        "Tôi đã xem danh sách giao dịch sạch bị ảnh hưởng và xác nhận vẫn muốn Approve rule có FPR > 10%.",
+        "Tôi đã xem danh sách giao dịch sạch bị ảnh hưởng và xác nhận vẫn muốn Approve rule này dù có chặn nhầm.",
       backtestApproveButton: "Approve & Đẩy Live sang Surface 1",
       backtestApprovingButton: "Đang xác thực & lưu...",
       backtestAdvisoryAi: "Nhận xét Gemini Flash-Lite",
@@ -649,13 +650,15 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         network: "Không thể kết nối API Fraud Ops. Vui lòng thử lại.",
         validation: "Giá trị rule không hợp lệ (ví dụ HMAC phải đúng 64 ký tự hex, BIN 6 chữ số).",
         highFprGuard:
-          "Server từ chối Approve vì False Positive Rate > 10%. Hãy tick xác nhận nếu bạn thực sự muốn kích hoạt.",
+          "Server từ chối Approve vì rule này đang chặn nhầm giao dịch sạch trong tập lịch sử. Hãy tick xác nhận nếu bạn thực sự muốn kích hoạt.",
+        ruleUnsafe:
+          "Rule bị từ chối vì quá rộng hoặc trùng tên miền chính thức (ví dụ đuôi com.vn, từ khóa 'shop', cả một ngân hàng/BIN, hoặc nhóm heuristic không thể áp dụng). Hãy chọn thực thể cụ thể hơn.",
         shortKeyword: "Từ khóa qr_purpose_keyword / domain_keyword phải dài tối thiểu 4 ký tự.",
         rateLimited: "Thao tác quá nhanh. Vui lòng chờ vài giây rồi thử lại.",
       },
     },
     status: {
-      sliceTag: "SLICE 3 · DUAL-SURFACE LIVE",
+      sliceTag: "DUAL-SURFACE · LIVE DEMO",
       notImplemented: "Đã kích hoạt ở Slice 3",
     },
   },
@@ -726,7 +729,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       uploadHeading: "Upload Chat / Receipt / VietQR Screenshot",
       uploadPrompt: "Choose screenshot (JPEG, PNG, WebP)",
       uploadRules:
-        "Max 15MB original. Browser decodes QR via self-hosted zxing-wasm first, then compresses below 600KB. Privacy (Decree 13/2023): raw screenshots are never stored; CCCD/phone/account numbers are masked before logging.",
+        "Max 15MB original. Browser decodes QR via self-hosted zxing-wasm first, then compresses below 600KB. The compressed image and the text you enter are sent to Google Gemini for analysis. Privacy (Decree 13/2023): raw screenshots are never stored; CCCD/phone/account numbers/e-mails are masked before logging.",
       uploadProcessing: "Decoding QR from original image and compressing...",
       uploadClear: "Remove image",
       qrFromOriginalOk: "VietQR decoded from original image",
@@ -879,12 +882,12 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       syncIdlePaused: "Polling auto-paused after 10m inactivity (Neon Guard)",
       syncHidden: "Polling suspended while tab is hidden (Neon Guard)",
       lastSyncedLabel: "Last synced",
-      seedButton: "Seed Sample Data (35 Txs + 3 Rules)",
+      seedButton: "Seed Sample Data (65 Txs + 3 Rules)",
       seedingButton: "Seeding database...",
-      seedSuccess: "Idempotently seeded 35 historical transactions and 3 starter rules.",
+      seedSuccess: "Idempotently seeded 65 historical transactions and 3 starter rules.",
       seedBannerTitle: "Historical corpus is empty — Seed data required for Backtest",
       seedBannerBody:
-        "Click once to load 35 anonymized historical transactions (20 clean + 15 scams across 5 VN categories) and 3 sample rules to measure FPR safely.",
+        "Click once to load 65 anonymized historical transactions (50 clean + 15 scams across 5 VN categories) and 3 sample rules to measure FPR safely.",
       approveSuccessTitle: "Fraud Rule Activated LIVE in PostgreSQL",
       approveSuccessBody:
         "Your newly approved rule is active immediately across all Surface 1 scans (< 50ms Tier 1 enforcement, Zero RAM Cache).",
@@ -969,9 +972,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backtestMetricRecall: "Recall",
       backtestCleanRefsLabel: "Impacted clean tx refs",
       backtestHighFprWarning:
-        "HIGH FALSE POSITIVE WARNING (> 10% FPR): This rule blocks legitimate clean transactions. Explicit confirmation is required before approving.",
+        "FALSE POSITIVE WARNING: This rule hits clean historical transactions. Explicit confirmation is required before approving.",
       backtestConfirmHighFprLabel:
-        "I reviewed the impacted clean transactions and explicitly confirm approving a rule with > 10% FPR.",
+        "I reviewed the impacted clean transactions and explicitly confirm approving a rule that causes false positives.",
       backtestApproveButton: "Approve & Push Live to Surface 1",
       backtestApprovingButton: "Validating & saving...",
       backtestAdvisoryAi: "Gemini Flash-Lite Commentary",
@@ -1001,13 +1004,15 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         network: "Unable to reach Fraud Ops API. Please retry.",
         validation: "Invalid rule pattern format (e.g. 64-char hex for HMAC, 6 digits for BIN).",
         highFprGuard:
-          "Server blocked Approve because False Positive Rate > 10%. Confirm the checkbox if intentional.",
+          "Server blocked Approve because this rule hits clean historical transactions. Confirm the checkbox if intentional.",
+        ruleUnsafe:
+          "Rule rejected: too broad or overlaps official domains (e.g. a whole suffix like com.vn, a keyword like 'shop', an entire bank BIN, or a non-enforceable heuristic). Pick a more specific entity.",
         shortKeyword: "qr_purpose_keyword and domain_keyword must be at least 4 characters long.",
         rateLimited: "Rate limit exceeded. Please wait a few seconds before retrying.",
       },
     },
     status: {
-      sliceTag: "SLICE 3 · DUAL-SURFACE LIVE",
+      sliceTag: "DUAL-SURFACE · LIVE DEMO",
       notImplemented: "Live in Slice 3",
     },
   },

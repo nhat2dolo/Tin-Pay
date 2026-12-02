@@ -462,6 +462,15 @@ export function WorkspaceShell() {
           setErrorBanner(t.workspace.errors.highFprGuard);
         } else if (errData.error === "PATTERN_VALUE_TOO_SHORT") {
           setErrorBanner(t.workspace.errors.shortKeyword);
+        } else if (
+          errData.error === "RULE_TOO_BROAD" ||
+          errData.error === "OFFICIAL_DOMAIN_PROTECTED" ||
+          errData.error === "KEYWORD_MATCHES_OFFICIAL_DOMAIN" ||
+          errData.error === "PATTERN_VALUE_TOO_GENERIC" ||
+          errData.error === "SCAM_PATTERN_NOT_ENFORCEABLE" ||
+          errData.error === "ACTION_TOO_STRICT_FOR_PATTERN"
+        ) {
+          setErrorBanner(t.workspace.errors.ruleUnsafe);
         } else {
           setErrorBanner(t.workspace.errors.validation);
         }

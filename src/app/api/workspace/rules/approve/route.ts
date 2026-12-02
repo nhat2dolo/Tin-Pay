@@ -6,6 +6,7 @@ import {
   isTrustedOrigin,
 } from "@/lib/core/ops-session";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
+import { checkRuleSafety } from "@/lib/core/rule-safety";
 import { validateRulePatternValue } from "@/lib/core/rule-proposer";
 import {
   approveFraudRule,
@@ -110,6 +111,22 @@ export async function POST(request: Request) {
     );
   }
 
+  // Structural safety rails: the historical corpus is small, so a low sampled FPR is not proof of safety.
+  const safety = checkRuleSafety({
+    patternType: input.patternType,
+    patternValue: validated.normalizedValue,
+    action: input.action,
+  });
+  if (!safety.ok) {
+    return NextResponse.json(
+      {
+        error: safety.errorCode,
+        ...(safety.maxAction ? { maxAction: safety.maxAction } : {}),
+      },
+      { status: 400, headers: NO_STORE_HEADERS }
+    );
+  }
+
   try {
     // Always re-run Historical Backtest server-side; never trust client metrics
     const [historicalTransactions, existingActiveRules] = await Promise.all([
@@ -127,7 +144,8 @@ export async function POST(request: Request) {
       { existingActiveRules }
     );
 
-    if (backtest.falsePositiveRate > 0.1 && !input.confirmHighFalsePositive) {
+    // Any clean transaction hit requires an explicit analyst confirmation (corpus is small: 1 FP can be 5%).
+    if (backtest.falsePositives > 0 && !input.confirmHighFalsePositive) {
       return NextResponse.json(
         {
           error: "HIGH_FALSE_POSITIVE_GUARD",

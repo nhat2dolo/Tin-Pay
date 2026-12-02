@@ -264,7 +264,8 @@ export function extractDeterministicRuleCandidates(
         name: `Mitigate scam pattern ${checked.normalizedValue}`,
         patternType: "scam_pattern",
         patternValue: checked.normalizedValue,
-        action: scanCase.riskScore >= 80 ? "BLOCK" : "COOLING_OFF",
+        // Category slugs are heuristic: capped at COOLING_OFF (see rule-safety.maxActionForPattern).
+        action: "COOLING_OFF",
         displayLabel: checked.normalizedValue,
         sourceType: "case_ioc_display",
       });

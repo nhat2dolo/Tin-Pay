@@ -564,6 +564,72 @@ const SCAM_TX_SPECS: readonly RawSeedTxSpec[] = [
   },
 ];
 
+type ExtendedCleanTuple = readonly [
+  category: string,
+  amountVnd: number,
+  bankBin: string,
+  bankShort: string,
+  domain: string | null,
+  qrPurpose: string,
+  narrative: string,
+];
+
+/**
+ * 30 extra clean transactions (popular official/benign sites, common purposes, many banks).
+ * The backtest FPR is only meaningful when the clean corpus contains the traffic a broad rule would hit
+ * (e.g. a "shop" keyword, a whole-bank BIN, or a "chuyen tien" purpose phrase).
+ */
+const EXTENDED_CLEAN_TUPLES: readonly ExtendedCleanTuple[] = [
+  ["family_support", 2_000_000, "970436", "VCB", null, "Chuyen tien cho me", "Con gui me tien sinh hoat thang nay"],
+  ["rent", 5_000_000, "970422", "MB", null, "Chuyen tien thue nha thang 12", "Gui chu nha tien phong"],
+  ["ecommerce_official", 450_000, "970416", "ACB", "shopee.vn", "Thanh toan don hang Shopee", "Mua do gia dung tren Shopee"],
+  ["ecommerce_official", 1_250_000, "970407", "TCB", "lazada.vn", "Thanh toan don hang Lazada", "Mua phu kien dien thoai"],
+  ["ecommerce_official", 320_000, "970418", "BIDV", "tiki.vn", "Don hang Tiki", "Dat sach tren Tiki"],
+  ["wallet_topup", 500_000, "970436", "VCB", "momo.vn", "Nap tien vi MoMo", "Nap vi MoMo de thanh toan hoa don"],
+  ["wallet_topup", 200_000, "970422", "MB", "zalopay.vn", "Nap tien ZaloPay", "Nap vi de mua ve xem phim"],
+  ["utility_bill", 760_000, "970415", "CTG", "evn.com.vn", "Tien dien thang 11", "Thanh toan hoa don tien dien"],
+  ["utility_bill", 210_000, "970423", "TPB", null, "Tien nuoc thang 11", "Thanh toan hoa don tien nuoc"],
+  ["internet", 280_000, "970449", "LPB", "viettel.vn", "Cuoc internet thang 12", "Thanh toan cuoc internet"],
+  ["tuition", 12_000_000, "970432", "VPB", "hust.edu.vn", "Dong hoc phi HK2", "Nop hoc phi theo thong bao cua truong"],
+  ["meal_split", 85_000, "970422", "MB", null, "Chuyen tien an trua", "Chia tien an trua nhom"],
+  ["meal_split", 45_000, "970436", "VCB", null, "Chuyen tien ca phe", "Tra tien ca phe cho ban"],
+  ["transport", 150_000, "970405", "AGR", null, "Chuyen tien xe", "Tien xe ve que"],
+  ["delivery_cod", 390_000, "970437", "HDB", null, "Thanh toan don hang COD", "Thanh toan cho shipper khi nhan hang that"],
+  ["subscription", 99_000, "970441", "VIB", null, "Thanh toan goi hoc truc tuyen", "Gia han goi hoc truc tuyen thang 12"],
+  ["insurance", 3_200_000, "970426", "MSB", null, "Dong phi bao hiem", "Nop phi bao hiem suc khoe dinh ky"],
+  ["medical", 650_000, "970443", "SHB", null, "Thanh toan vien phi", "Thanh toan vien phi kham benh"],
+  ["charity", 100_000, "970436", "VCB", null, "Ung ho dong bao lu lut", "Quyen gop qua tai khoan chinh thuc"],
+  ["flight", 2_450_000, "970422", "MB", "vietnamairlines.com", "Ve may bay Ha Noi Sai Gon", "Thanh toan ve may bay"],
+  ["news_subscription", 69_000, "970418", "BIDV", "vnexpress.net", "Gia han goi VnExpress", "Mua goi doc bao dien tu"],
+  ["electronics", 18_900_000, "970407", "TCB", "thegioididong.com", "Thanh toan don dien thoai", "Mua dien thoai tra mot lan"],
+  ["pharmacy", 240_000, "970416", "ACB", null, "Mua thuoc nha thuoc", "Thanh toan mua thuoc"],
+  ["salary_advance", 5_000_000, "970432", "VPB", null, "Chuyen tien ung luong", "Ung luong thang 12 cho nhan vien"],
+  ["loan_repayment", 4_000_000, "970423", "TPB", null, "Tra no tien vay ngan hang", "Thanh toan ky no thang 12"],
+  ["gift", 500_000, "970449", "LPB", null, "Mung sinh nhat", "Gui qua mung sinh nhat ban"],
+  ["ecommerce_official", 275_000, "970436", "VCB", "shopeefood.vn", "Dat do an ShopeeFood", "Thanh toan don do an"],
+  ["ride_hailing", 95_000, "970437", "HDB", "grab.com", "Thanh toan chuyen xe Grab", "Cuoc xe ve nha"],
+  ["gov_service", 150_000, "970405", "AGR", "dichvucong.gov.vn", "Nop le phi tren dich vu cong", "Nop le phi tren cong dich vu cong quoc gia"],
+  ["utility_bill", 530_000, "970422", "MB", "evnhcmc.vn", "Tien dien thang 12", "Thanh toan tien dien tren app chinh thuc EVNHCMC"],
+];
+
+const EXTENDED_CLEAN_TX_SPECS: readonly RawSeedTxSpec[] =
+  EXTENDED_CLEAN_TUPLES.map(
+    ([category, amountVnd, bankBin, bankShort, domain, qrPurpose, narrative], index) => ({
+      txRef: `TX-CLEAN-${String(21 + index).padStart(3, "0")}`,
+      isScam: false,
+      category,
+      amountVnd,
+      bankBin,
+      bankShort,
+      syntheticAccount: `9${String(index + 21).padStart(11, "0")}`,
+      domain,
+      ...(domain ? { url: `https://${domain}/` } : {}),
+      qrPurpose,
+      narrativeSnippet: narrative,
+      scamSignals: [],
+    })
+  );
+
 function materializeTransaction(
   spec: RawSeedTxSpec,
   hmacOptions?: { secret?: string; nodeEnv?: string }
@@ -604,9 +670,11 @@ export function buildSeedDataset(options?: {
   secret?: string;
   nodeEnv?: string;
 }): SeedDataset {
-  const transactions = [...CLEAN_TX_SPECS, ...SCAM_TX_SPECS].map((spec) =>
-    materializeTransaction(spec, options)
-  );
+  const transactions = [
+    ...CLEAN_TX_SPECS,
+    ...EXTENDED_CLEAN_TX_SPECS,
+    ...SCAM_TX_SPECS,
+  ].map((spec) => materializeTransaction(spec, options));
 
   const repeatMuleAccountHmac = computeIocKey(
     "bank_account",

@@ -1,25 +1,26 @@
 # SESSION HANDOFF — Tin Pay (MoMo Tech Contest 2026)
 
-- **Session Date:** `2026-11-30`
-- **Workspace:** `C:\Users\NC\Projects\momo-tech-2026`
-- **Completed (Slice 4A-Hardening + Multi-AI Docs Sync + Slice 4A.2 Algorithms & Telemetry):**
-  - **Slice 4A.2 — Differentiator Algorithms, 4 Micro-Fixes & Telemetry (`2026-11-30`):**
-    - `src/lib/core/url-forensics.ts`: Added `"viettelpost.vn"` & `"jtexpress.vn"` to `OFFICIAL_VN_ALLOWLIST`, `"vnpt"` to `PROTECTED_BRANDS`, `"thanhtoan"`, `"tangqua"`, `"247"` to `SHORT_BRAND_CO_KEYWORDS`, plus `NORMALIZED_SHORT_BRAND_CO_KEYWORDS` so alphanumeric suffixes like `momo247.com` match alongside homoglyph normalization.
-    - `src/lib/core/rule-engine.ts`: Removed `cai app|tai app` from `IMPERSONATION_POLICE_VNEID`, added 6 VN remote-control phrases (`bat tro nang`, `nguon khong xac dinh`, `chia se man hinh`, `anydesk`, `teamviewer`, `ultraviewer`) to `APK_MALWARE_LURE`, tightened `the hoi vien` in `FAKE_SHIPPER_FEE`, added Cross-Modal signals `REFUND_LURE_WITH_OUTBOUND_QR` (`60`) & `INSTITUTION_CLAIM_TO_PERSONAL_QR` (`30`), calibrated `FAKE_SHIPPER_FEE`/`FAKE_RECEIPT_FAMILY` (`40`), and exported `computeNoisyOrRiskScore()` with `maxUrlScore >= 80` & active-rule floors preserved.
-    - `src/lib/core/entity-graph.ts`, `src/components/workspace/entity-graph-panel.tsx`, `src/lib/i18n/dictionaries.ts`: Separated High-Precision Identity IOCs (`bank_account`, `phone`, `domain`, `precisionWeight = 1.0`, Hub-eligible) from coarse context IOCs (`bank_bin`, `scam_pattern`, `0.25`, `isHub = false`), added **BFS Connected Components** over `verdict !== "ALLOW"` cases to populate `campaigns: FraudCampaignCluster[]` + `pivotIoc`, and added the 1-click **"Backtest Pivot IOC"** campaign strip above the ReactFlow canvas.
-    - `src/app/api/analyze/route.ts` & `src/components/shield/types.ts`: Added `performance.now()` instrumentation returning `latencyBreakdown: { dbReadMs, tier1Ms, aiMs, dbWriteMs }`.
-    - **Multi-AI Docs Sync:** Updated `AGENTS.md` (Hard Invariants & Boot Protocol), `README.md` (Điều 12 & 28 disclosures, env table, Decree 13/2023), `docs/DECISIONS.md` (`ADR-003` & `ADR-004`), and created `docs/ARCHITECTURE_MAP.md`.
-  - **Earlier in Session (`Slice 4A-Hardening`):** OPS_ACCESS_CODE + OPS_SESSION_SECRET + `isTrustedOrigin` `403` CSRF guards, CSP `'wasm-unsafe-eval'`, `/api/analyze` `rulesUnavailable` / `503 SERVICE_MISCONFIGURED` / `maskedInputSummary <= 1_500` / URL `origin + pathname` persistence sanitization, Image-only fallback floor `WARN 30`, VietQR `DUPLICATE_TLV_TAG` / Tag 54 regex / Tag 59 BiDi, URL `%2Eapk`/`.xapk`/`[.]`/flood prevention, and VN regex + hyphen-grouped PII fixes.
-  - **Scope `OUT` Preserved:** Zero edits to `src/lib/db/schema.ts`, `drizzle/*`, `package.json`, `package-lock.json`, `src/app/layout.tsx`, `src/components/shield/{input-workbench,verdict-panel,safe-checkout-sandbox}.tsx`, `src/components/workspace-shell.tsx`, `src/lib/core/gemini-analyzer.ts` (since Slice 4A).
-- **Verification (`2026-11-30`, Windows `.cmd`):**
+- **Session Date:** `2026-12-02`
+- **Workspace:** `C:\Users\NC\Projects\momo-tech-2026` (`main` branch)
+- **Live Production URL:** `https://tin-pay.vercel.app/` (maintain through Grand Finals `2026-12-11`)
+- **Completed (`Slice 4B` + `Slice 4B.2` + `Slice 5 Hardening Patch` + Compliance Docs Sync):**
+  - **Applied Hardening Patch (`tinpay-hardening-2026-12-01.patch`, 15 files):**
+    - `src/lib/core/rule-safety.ts`, `src/app/api/workspace/rules/approve/route.ts`, `src/lib/core/rule-proposer.ts`, `src/lib/db/seed-data.ts`, `src/components/{workspace-shell,workspace/rule-backtest-panel}.tsx`, `src/lib/i18n/dictionaries.ts`: server-side `checkRuleSafety()` + `maxActionForPattern()`, seed expanded from `35` to `65` transactions (`50` clean + `15` scam), approve guard tightened to `falsePositives > 0`.
+    - `src/lib/core/wallet-qr.ts`, `src/lib/core/rule-engine.ts`: pipe wallet QR parsing (`parseWalletPipeQr`), separated `0002` tampered CRC (`+45`), `NON_NAPAS_EMVCO_QR` (`8`), `NON_PAYMENT_QR_PAYLOAD` (`15`), 5 new VN scam rules (`OTP_CREDENTIAL_REQUEST` with negation window, `INVESTMENT_GUARANTEED_RETURN`, `LOAN_ADVANCE_FEE`, `PRIZE_FEE_SCAM`, `MULE_ACCOUNT_RENTAL`), and `deobfuscateFolded()` obfuscation resistance.
+    - `src/lib/core/url-forensics.ts`, `src/lib/core/gemini-analyzer.ts`, `src/lib/core/prompt-guard.ts`, `src/app/api/analyze/route.ts`: `KNOWN_BENIGN_VN_DOMAINS`, Levenshtein `len >= 10` threshold, Gemini self-contradiction/injection floor (`WARN`), honest Tier 1 fallback copy, `maskEmail()`, `looksLikeVndAmount()`, and persistence-only `maskPersonName()`.
+    - `tests/slice3_workspace.test.ts` & `tests/slice5_hardening.test.ts`: updated broad BIN action assertion to `WARN` and added `14` new hardening unit tests.
+  - **Tooling & Điều 12/28 Compliance Docs Sync (`package.json`, `package-lock.json`, `.env.example`, `README.md`, `docs/DECISIONS.md`, `docs/CURRENT_STATE.md`, `docs/HANDOFF.md`):**
+    - Installed `tsx@^4.21.0` (`devDependencies`, MIT) and added `"eval": "tsx scripts/eval-golden.ts"` to `package.json`.
+    - Removed sample credentials (`TeamPass!`, `MoMoJudge2026!`) from `.env.example` and `README.md`; replaced with `Nhãn:<mat-khau-ngau-nhien-16+-ky-tu>`.
+    - Updated `README.md` with `https://tin-pay.vercel.app/`, `5` PostgreSQL tables (`scan_cases`, `case_iocs`, `fraud_rules`, `historical_transactions`, `ops_audit_logs`), `65` seed txs (`50` clean + `15` scam), `110` tests, Gemini data transmission disclosure under NĐ 13/2023/NĐ-CP, and public GitHub architectural references table with exact license disclosures.
+    - Appended `ADR-005` in `docs/DECISIONS.md`.
+- **Verification (`2026-12-02`, Windows `.cmd`):**
   - `npm.cmd run lint`: PASS (`0` errors, `0` warnings).
   - `npx.cmd tsc --noEmit`: PASS (`0` errors).
-  - `npm.cmd test`: PASS (**`92/92 PASS`**: `49/49` `tests/slice1_core.test.ts` + `21/21` `tests/slice2_analyze.test.ts` + `12/12` `tests/slice0_smoke.test.ts` + `10/10` `tests/slice3_workspace.test.ts`, `1.16s`).
-  - `npm.cmd run build`: PASS (`Next.js 16.4.6` Turbopack).
-  - `gitleaks detect --source . -v` (`8` commits) & `gitleaks dir --redact` (`src`, `tests`, `docs`): PASS (`no leaks found`).
-- **Ready-to-Run Commit Command for User before Slice 4B:**
+  - `npm.cmd test`: **PASS (`6` files, `110/110 PASS`**, `1.89s`).
+  - `npm.cmd run eval -- --mode=tier1 --dataset=all`: **PASS (`74/74`: `TP=45 | FP=0 | TN=29 | FN=0`, `Precision=100.0%`, `Recall=100.0%`, `FPR=0.0%`, `F1=100.0%`, `p50=0.46ms`, `p95=1.19ms`)**.
+  - `npm.cmd run build`: PASS (`Next.js 16.4.6` Turbopack, `8/8` static routes).
+- **Single Next Command for Continuation / Commit Review:**
   ```powershell
-  git add -A; git status --short; git commit -m "feat(slice4a): harden prod security/evasion, add Noisy-OR fusion, BFS campaigns, telemetry, and sync docs"
+  git status --short; git diff --stat
   ```
-- **First Command for Slice 4B Session inside `C:\Users\NC\Projects\momo-tech-2026`:**
-  > Đọc `AGENTS.md`, `docs/CURRENT_STATE.md`, `docs/DECISIONS.md`, `docs/ARCHITECTURE_MAP.md` và triển khai **Slice 4B (Golden Eval Dataset `>= 40` mẫu VN, kiểm chứng Vercel Firewall rate-limit & deploy Neon Production + Vercel Live Demo trước `2026-12-03`)**; lưu ý trên Windows gọi `npm.cmd` và `npx.cmd`.

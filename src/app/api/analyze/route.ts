@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { analyzeWithGeminiCircuitBreaker } from "@/lib/core/gemini-analyzer";
-import { maskPiiText } from "@/lib/core/prompt-guard";
+import { maskPersonName, maskPiiText } from "@/lib/core/prompt-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
 import {
   evaluateTier1Scan,
@@ -264,8 +264,22 @@ export async function POST(request: Request) {
       : "[VIETQR_SCAN]";
   const maskedInputSummary = rawMaskedSummary.slice(0, MAX_MASKED_SUMMARY_CHARS);
 
+  // Persisted copy only: names are masked for Surface 2; the response below keeps full names so the
+  // person scanning can still verify the recipient on screen.
   const persistedEvidenceBundle = {
     ...merged.evidenceBundle,
+    vietqr: merged.evidenceBundle.vietqr
+      ? {
+          ...merged.evidenceBundle.vietqr,
+          merchantName: maskPersonName(merged.evidenceBundle.vietqr.merchantName),
+        }
+      : null,
+    aiSummary: {
+      ...merged.evidenceBundle.aiSummary,
+      extractedRecipientName: maskPersonName(
+        merged.evidenceBundle.aiSummary.extractedRecipientName
+      ),
+    },
     urls: merged.evidenceBundle.urls.map((item) => ({
       ...item,
       rawUrl: sanitizeUrlForPersistence(item.rawUrl),

@@ -175,7 +175,7 @@ export function RuleBacktestPanel({
               isRecommended &&
               cand.backtest.falsePositives === 0 &&
               cand.backtest.newlyCaughtScams === 0;
-            const isHighFpr = cand.backtest.falsePositiveRate > 0.1;
+            const isHighFpr = cand.backtest.falsePositives > 0;
             const candConfirmKey = `${cand.patternType}:${cand.patternValue}`;
             const confirmed = Boolean(highFprConfirmed[candConfirmKey]);
             const isApproving = approvingKey === cand.id;
@@ -646,7 +646,7 @@ export function RulesLifecycleCard({
                 const isArchiving = archivingRuleId === rule.id;
                 const isApproving = approvingKey === rule.id;
                 const fprHigh =
-                  (rule.backtestSummary?.falsePositiveRate ?? 0) > 0.1;
+                  (rule.backtestSummary?.falsePositives ?? 0) > 0;
 
                 return (
                   <tr

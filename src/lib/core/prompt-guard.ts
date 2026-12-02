@@ -19,6 +19,17 @@ const GROUPED_BANK_ACCOUNT_REGEX =
 const ISO_DATE_HYPHEN_REGEX =
   /^(?:19|20)\d{2}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 const BANK_ACCOUNT_RUN_REGEX = /(?<!\d)\d{8,19}(?!\d)/g;
+// Local part must not follow "/", ":" (URL userinfo like https://bank.vn@evil.xyz) or a word char.
+const EMAIL_REGEX =
+  /(?<![\w.%+\-/:])[A-Za-z0-9][A-Za-z0-9._%+-]{0,63}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+
+/**
+ * Round VND amounts typed without separators (e.g. 50000000, 1500000000) look like account numbers
+ * to the 8-19 digit rule. They have <= 3 significant leading digits followed by groups of "000".
+ */
+function looksLikeVndAmount(digits: string): boolean {
+  return digits.length <= 11 && /^[1-9]\d{0,2}(?:000)+$/.test(digits);
+}
 
 const PROMPT_INJECTION_RULES: ReadonlyArray<{
   code: string;
@@ -184,6 +195,7 @@ export function extractMaskedPhones(rawText: string): ExtractedMaskedPhone[] {
 export function maskPiiText(rawText: string): string {
   const normalized = normalizeForInspection(rawText);
   return normalized
+    .replace(EMAIL_REGEX, (match) => maskEmail(match))
     .replace(RAW_VIETQR_IN_TEXT_REGEX, "[VIETQR_PAYLOAD_REDACTED]")
     .replace(LONG_DIGIT_RUN_REGEX, "[LONG_DIGITS_REDACTED]")
     .replace(CCCD_REGEX, (match) => maskCccd(match))
@@ -193,11 +205,49 @@ export function maskPiiText(rawText: string): string {
         return match;
       }
       const digits = match.replace(/[ \t-]+/g, "");
+      if (looksLikeVndAmount(digits)) {
+        return match;
+      }
       return digits.length >= 8 && digits.length <= 19
         ? maskBankAccount(digits)
         : match;
     })
-    .replace(BANK_ACCOUNT_RUN_REGEX, (match) => maskBankAccount(match));
+    .replace(BANK_ACCOUNT_RUN_REGEX, (match) =>
+      looksLikeVndAmount(match) ? match : maskBankAccount(match)
+    );
+}
+
+export function maskEmail(email: string): string {
+  const at = email.lastIndexOf("@");
+  if (at <= 0) {
+    return "***";
+  }
+  return `${email.charAt(0)}***${email.slice(at)}`;
+}
+
+/**
+ * Masks a person/merchant name for persistence: keeps the first letter of each word and up to 3 `*`
+ * ("NGUYEN VAN AN" -> "N**** V** A*"). Use only on the stored copy: the person who scanned the QR
+ * still needs the full name on screen to verify the recipient.
+ */
+export function maskPersonName(name: string | null | undefined): string | null {
+  if (!name) {
+    return null;
+  }
+  const tokens = normalizeForInspection(name)
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 6);
+  if (tokens.length === 0) {
+    return null;
+  }
+  return tokens
+    .map((token) => {
+      const chars = Array.from(token);
+      return `${chars[0] ?? ""}${"*".repeat(Math.min(3, Math.max(0, chars.length - 1)))}`;
+    })
+    .join(" ");
 }
 
 function resolveIocHmacPepper(options?: {

@@ -72,6 +72,45 @@ export const OFFICIAL_VN_ALLOWLIST: readonly string[] = [
   "mobifone.vn",
 ];
 
+/**
+ * Popular, well-known benign Vietnamese sites (news, retail, delivery). They are NOT official institutions,
+ * so `isOfficial` stays false, but they must not trigger brand/government typosquatting heuristics
+ * (e.g. `baochinhphu.vn` contains "chinhphu", `vnexpress.net` is edit-distance 2 from "jtexpress").
+ */
+export const KNOWN_BENIGN_VN_DOMAINS: readonly string[] = [
+  "vnexpress.net",
+  "baochinhphu.vn",
+  "tuoitre.vn",
+  "thanhnien.vn",
+  "dantri.com.vn",
+  "vietnamnet.vn",
+  "vietnamplus.vn",
+  "vtv.vn",
+  "vov.vn",
+  "nhandan.vn",
+  "laodong.vn",
+  "tienphong.vn",
+  "zingnews.vn",
+  "cafef.vn",
+  "kenh14.vn",
+  "24h.com.vn",
+  "baomoi.com",
+  "nld.com.vn",
+  "plo.vn",
+  "cand.com.vn",
+  "congan.com.vn",
+  "viettelstore.vn",
+  "shopeefood.vn",
+  "thegioididong.com",
+  "dienmayxanh.com",
+  "fptshop.com.vn",
+  "cellphones.com.vn",
+  "bachhoaxanh.com",
+  "grab.com",
+  "be.com.vn",
+  "xanhsm.com",
+];
+
 const RISKY_TLDS = new Set([
   "xyz",
   "top",
@@ -274,6 +313,20 @@ export function isOfficialVnDomain(hostname: string): boolean {
   );
 }
 
+/**
+ * True for well-known benign Vietnamese sites listed in `KNOWN_BENIGN_VN_DOMAINS` (exact host or subdomain).
+ */
+export function isKnownBenignVnDomain(hostname: string): boolean {
+  const cleanHost = hostname.toLowerCase().replace(/\.+$/, "");
+  if (!cleanHost) {
+    return false;
+  }
+
+  return KNOWN_BENIGN_VN_DOMAINS.some(
+    (known) => cleanHost === known || cleanHost.endsWith(`.${known}`)
+  );
+}
+
 function normalizeHomoglyphs(value: string): string {
   return value
     .toLowerCase()
@@ -410,7 +463,8 @@ function detectTieredBrandImpersonation(host: string): string[] {
         continue;
       }
 
-      const maxDist = len >= 7 ? 2 : 1;
+      // Edit distance 2 only for long brands; shorter ones allow 1 (avoids vnexpress <-> jtexpress).
+      const maxDist = len >= 10 ? 2 : 1;
 
       if (normalizedLabel.includes(brand)) {
         matched.add(brand);
@@ -731,7 +785,7 @@ export function analyzeUrl(rawUrl: string): UrlForensicResult {
     });
   }
 
-  if (!isOfficial) {
+  if (!isOfficial && !isKnownBenignVnDomain(host)) {
     const matchedBrands = detectTieredBrandImpersonation(host);
     if (matchedBrands.length > 0) {
       const hasGovKeyword = matchedBrands.some((b) =>
