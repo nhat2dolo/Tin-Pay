@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { createAnalyzeStreamResponse } from "@/lib/core/analyze-stream-encoder";
 import { analyzeWithGeminiCircuitBreaker } from "@/lib/core/gemini-analyzer";
 import { maskPersonName, maskPiiText } from "@/lib/core/prompt-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
@@ -248,209 +249,208 @@ export async function POST(request: Request) {
   }
   const tier1Ms = Math.max(0, Math.round(performance.now() - tier1StartedAt));
 
-  // Cross-case IOC reputation + semantic embedding run IN PARALLEL before Gemini & persistence
-  let reputationMs = 0;
-  let embeddingMs = 0;
+  // Launch semantic embedding immediately in parallel with DB reputation lookup,
+  // without blocking Phase 1 (?stream=1 Line 1) on network embedding latency.
+  const isActiveBlockShortCircuit =
+    !validatedImage &&
+    tier1.matchedRuleIds.length > 0 &&
+    tier1.verdict === "BLOCK";
+
+  const semanticStartedAt = performance.now();
+  let measuredEmbeddingMs = 0;
+  const semanticPromise = isActiveBlockShortCircuit
+    ? Promise.resolve(null)
+    : (async () => {
+        try {
+          return await matchSemanticScamScript({ rawText: input.text });
+        } catch {
+          return null;
+        } finally {
+          measuredEmbeddingMs = Math.max(
+            0,
+            Math.round(performance.now() - semanticStartedAt)
+          );
+        }
+      })();
+
+  // Cross-case IOC reputation lookup BEFORE Phase 1 stream flush & Gemini (never self-counts current scan)
+  const reputationStartedAt = performance.now();
   let iocSightings: Array<{
     entityType: "bank_account" | "phone" | "domain";
     entityDisplay: string;
     sightingCount: number;
     lastSeenAt: string;
   }> = [];
-  let similarScripts: Array<{
-    id: string;
-    group: string;
-    snippet: string;
-    similarity: number;
-  }> = [];
-  let semanticVector256: number[] | null = null;
-
-  const isActiveBlockShortCircuit =
-    !validatedImage &&
-    tier1.matchedRuleIds.length > 0 &&
-    tier1.verdict === "BLOCK";
-
-  const [sightingsSettled, semanticSettled] = await Promise.allSettled([
-    (async () => {
-      const t0 = performance.now();
-      try {
-        return await getIocSightings(tier1.iocs, { windowDays: 30 });
-      } finally {
-        reputationMs = Math.max(0, Math.round(performance.now() - t0));
-      }
-    })(),
-    (async () => {
-      if (isActiveBlockShortCircuit) {
-        return {
-          matches: [],
-          maxSimilarity: 0,
-          weight: 0,
-          compactVector256: null,
-          embeddingMs: 0,
-        };
-      }
-      const t0 = performance.now();
-      try {
-        return await matchSemanticScamScript({ rawText: input.text });
-      } finally {
-        embeddingMs = Math.max(0, Math.round(performance.now() - t0));
-      }
-    })(),
-  ]);
-
-  if (sightingsSettled.status === "fulfilled") {
-    try {
-      const eligibleSightings = sightingsSettled.value.filter(
-        (item) =>
-          isEligibleReputationIoc(item) &&
-          Number.isFinite(item.sightingCount) &&
-          Math.floor(item.sightingCount) >= 1
-      );
-      if (eligibleSightings.length > 0) {
-        tier1 = applyIocReputation(tier1, eligibleSightings);
-        iocSightings = eligibleSightings.slice(0, 5).map((item) => {
-          const parsedDate =
-            item.lastSeenAt instanceof Date
-              ? item.lastSeenAt
-              : new Date(item.lastSeenAt);
-          const safeIso = Number.isNaN(parsedDate.getTime())
-            ? new Date(0).toISOString()
-            : parsedDate.toISOString();
-          return {
-            entityType: item.entityType,
-            entityDisplay: maskPiiText(item.entityDisplay.trim()),
-            sightingCount: Math.floor(item.sightingCount),
-            lastSeenAt: safeIso,
-          };
-        });
-      }
-    } catch {
-      // Fail-open: DB error or malformed sighting must never break HTTP 200
-      iocSightings = [];
-    }
-  }
-
-  if (semanticSettled.status === "fulfilled") {
-    try {
-      const semanticResult = semanticSettled.value;
-      if (
-        Number.isFinite(semanticResult.embeddingMs) &&
-        semanticResult.embeddingMs >= 0
-      ) {
-        embeddingMs = Math.round(semanticResult.embeddingMs);
-      }
-      if (
-        Array.isArray(semanticResult.compactVector256) &&
-        semanticResult.compactVector256.length > 0
-      ) {
-        semanticVector256 = semanticResult.compactVector256;
-      }
-      if (semanticResult.weight > 0 && semanticResult.matches.length > 0) {
-        tier1 = applySemanticMatch(tier1, semanticResult);
-        similarScripts = semanticResult.matches
-          .filter((item) => item.similarity > SEMANTIC_SIMILARITY_FLOOR)
-          .slice(0, 3)
-          .map((item) => ({
-            id: item.id,
-            group: item.group,
-            snippet: maskPiiText(item.snippet),
-            similarity: item.similarity,
-          }));
-      }
-    } catch {
-      // Fail-open: embedding error must never break HTTP 200
-      similarScripts = [];
-      semanticVector256 = null;
-    }
-  }
-
-  const aiStartedAt = performance.now();
-  const merged = await analyzeWithGeminiCircuitBreaker({
-    tier1,
-    rawText: input.text,
-    amountVnd: input.amountVnd,
-    image: validatedImage,
-    locale: input.locale,
-  });
-  const aiMs = Math.max(0, Math.round(performance.now() - aiStartedAt));
-
-  const ocrSummaryVi = merged.extractedChatSummaryVi?.trim() ?? "";
-  const hasRealTier1Summary =
-    tier1.maskedInputSummary.trim().length > 0 &&
-    tier1.maskedInputSummary !== "[VIETQR_SCAN]";
-
-  const rawMaskedSummary = hasRealTier1Summary
-    ? tier1.maskedInputSummary
-    : validatedImage
-      ? ocrSummaryVi
-        ? maskPiiText(`[OCR] ${ocrSummaryVi}`)
-        : "[IMAGE_CONTEXT_SCAN]"
-      : "[VIETQR_SCAN]";
-  const maskedInputSummary = rawMaskedSummary.slice(0, MAX_MASKED_SUMMARY_CHARS);
-
-  // Persisted copy only: names are masked for Surface 2; the response below keeps full names so the
-  // person scanning can still verify the recipient on screen.
-  const persistedEvidenceBundle = {
-    ...merged.evidenceBundle,
-    ...(semanticVector256 ? { semanticVector256 } : {}),
-    vietqr: merged.evidenceBundle.vietqr
-      ? {
-          ...merged.evidenceBundle.vietqr,
-          merchantName: maskPersonName(merged.evidenceBundle.vietqr.merchantName),
-        }
-      : null,
-    aiSummary: {
-      ...merged.evidenceBundle.aiSummary,
-      extractedRecipientName: maskPersonName(
-        merged.evidenceBundle.aiSummary.extractedRecipientName
-      ),
-    },
-    urls: merged.evidenceBundle.urls.map((item) => ({
-      ...item,
-      rawUrl: sanitizeUrlForPersistence(item.rawUrl),
-    })),
-  };
-
-  let caseId: string | null = null;
-  let persisted = false;
-  let caseStatus: "open" | "escalated" | "resolved" | null = null;
-
-  const dbWriteStartedAt = performance.now();
   try {
-    const saved = await persistScanCaseWithIocs({
-      maskedInputSummary,
-      riskScore: merged.riskScore,
-      verdict: merged.verdict,
-      fallbackMode: merged.fallbackMode,
-      evidenceBundle: persistedEvidenceBundle,
-      iocs: merged.iocs,
-      status: "open",
-    });
-    caseId = saved.caseId;
-    caseStatus = saved.status;
-    persisted = true;
+    const rawSightings = await getIocSightings(tier1.iocs, { windowDays: 30 });
+    const eligibleSightings = rawSightings.filter(
+      (item) =>
+        isEligibleReputationIoc(item) &&
+        Number.isFinite(item.sightingCount) &&
+        Math.floor(item.sightingCount) >= 1
+    );
+    if (eligibleSightings.length > 0) {
+      tier1 = applyIocReputation(tier1, eligibleSightings);
+      iocSightings = eligibleSightings.slice(0, 5).map((item) => {
+        const parsedDate =
+          item.lastSeenAt instanceof Date
+            ? item.lastSeenAt
+            : new Date(item.lastSeenAt);
+        const safeIso = Number.isNaN(parsedDate.getTime())
+          ? new Date(0).toISOString()
+          : parsedDate.toISOString();
+        return {
+          entityType: item.entityType,
+          entityDisplay: maskPiiText(item.entityDisplay.trim()),
+          sightingCount: Math.floor(item.sightingCount),
+          lastSeenAt: safeIso,
+        };
+      });
+    }
   } catch {
-    caseId = null;
-    caseStatus = null;
-    persisted = false;
+    // Fail-open: DB error or missing configuration must never break HTTP 200
+    iocSightings = [];
   }
-  const dbWriteMs = Math.max(
+  const reputationMs = Math.max(
     0,
-    Math.round(performance.now() - dbWriteStartedAt)
+    Math.round(performance.now() - reputationStartedAt)
   );
 
-  const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
-  const latencyBreakdown = {
-    dbReadMs,
-    tier1Ms,
-    reputationMs,
-    embeddingMs,
-    aiMs,
-    dbWriteMs,
-  };
+  const tier1BaselineVerdict = tier1.verdict;
+  const tier1BaselineRiskScore = tier1.riskScore;
 
-  return NextResponse.json(
-    {
+  const finalizeAnalyzePayload = async () => {
+    let effectiveTier1 = tier1;
+    let embeddingMs = 0;
+    let similarScripts: Array<{
+      id: string;
+      group: string;
+      snippet: string;
+      similarity: number;
+    }> = [];
+    let semanticVector256: number[] | null = null;
+
+    const semanticResult = await semanticPromise;
+    if (semanticResult) {
+      try {
+        embeddingMs =
+          Number.isFinite(semanticResult.embeddingMs) &&
+          semanticResult.embeddingMs >= 0
+            ? Math.round(semanticResult.embeddingMs)
+            : measuredEmbeddingMs;
+        if (
+          Array.isArray(semanticResult.compactVector256) &&
+          semanticResult.compactVector256.length > 0
+        ) {
+          semanticVector256 = semanticResult.compactVector256;
+        }
+        if (semanticResult.weight > 0 && semanticResult.matches.length > 0) {
+          effectiveTier1 = applySemanticMatch(effectiveTier1, semanticResult);
+          similarScripts = semanticResult.matches
+            .filter((item) => item.similarity > SEMANTIC_SIMILARITY_FLOOR)
+            .slice(0, 3)
+            .map((item) => ({
+              id: item.id,
+              group: item.group,
+              snippet: maskPiiText(item.snippet),
+              similarity: item.similarity,
+            }));
+        }
+      } catch {
+        // Fail-open: embedding error must never break HTTP 200
+        similarScripts = [];
+        semanticVector256 = null;
+      }
+    } else {
+      embeddingMs = measuredEmbeddingMs;
+    }
+
+    const aiStartedAt = performance.now();
+    const merged = await analyzeWithGeminiCircuitBreaker({
+      tier1: effectiveTier1,
+      rawText: input.text,
+      amountVnd: input.amountVnd,
+      image: validatedImage,
+      locale: input.locale,
+    });
+    const aiMs = Math.max(0, Math.round(performance.now() - aiStartedAt));
+
+    const ocrSummaryVi = merged.extractedChatSummaryVi?.trim() ?? "";
+    const hasRealTier1Summary =
+      effectiveTier1.maskedInputSummary.trim().length > 0 &&
+      effectiveTier1.maskedInputSummary !== "[VIETQR_SCAN]";
+
+    const rawMaskedSummary = hasRealTier1Summary
+      ? effectiveTier1.maskedInputSummary
+      : validatedImage
+        ? ocrSummaryVi
+          ? maskPiiText(`[OCR] ${ocrSummaryVi}`)
+          : "[IMAGE_CONTEXT_SCAN]"
+        : "[VIETQR_SCAN]";
+    const maskedInputSummary = rawMaskedSummary.slice(0, MAX_MASKED_SUMMARY_CHARS);
+
+    // Persisted copy only: names are masked for Surface 2; the response below keeps full names so the
+    // person scanning can still verify the recipient on screen.
+    const persistedEvidenceBundle = {
+      ...merged.evidenceBundle,
+      ...(semanticVector256 ? { semanticVector256 } : {}),
+      vietqr: merged.evidenceBundle.vietqr
+        ? {
+            ...merged.evidenceBundle.vietqr,
+            merchantName: maskPersonName(merged.evidenceBundle.vietqr.merchantName),
+          }
+        : null,
+      aiSummary: {
+        ...merged.evidenceBundle.aiSummary,
+        extractedRecipientName: maskPersonName(
+          merged.evidenceBundle.aiSummary.extractedRecipientName
+        ),
+      },
+      urls: merged.evidenceBundle.urls.map((item) => ({
+        ...item,
+        rawUrl: sanitizeUrlForPersistence(item.rawUrl),
+      })),
+    };
+
+    let caseId: string | null = null;
+    let persisted = false;
+    let caseStatus: "open" | "escalated" | "resolved" | null = null;
+
+    const dbWriteStartedAt = performance.now();
+    try {
+      const saved = await persistScanCaseWithIocs({
+        maskedInputSummary,
+        riskScore: merged.riskScore,
+        verdict: merged.verdict,
+        fallbackMode: merged.fallbackMode,
+        evidenceBundle: persistedEvidenceBundle,
+        iocs: merged.iocs,
+        status: "open",
+      });
+      caseId = saved.caseId;
+      caseStatus = saved.status;
+      persisted = true;
+    } catch {
+      caseId = null;
+      caseStatus = null;
+      persisted = false;
+    }
+    const dbWriteMs = Math.max(
+      0,
+      Math.round(performance.now() - dbWriteStartedAt)
+    );
+
+    const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
+    const latencyBreakdown = {
+      dbReadMs,
+      tier1Ms,
+      reputationMs,
+      embeddingMs,
+      aiMs,
+      dbWriteMs,
+    };
+
+    return {
       caseId,
       persisted,
       caseStatus,
@@ -476,13 +476,29 @@ export async function POST(request: Request) {
       extractedChatSummaryVi: merged.extractedChatSummaryVi,
       extractedChatSummaryEn: merged.extractedChatSummaryEn,
       reverseQuestions: merged.reverseQuestions,
-      matchedRuleIds: tier1.matchedRuleIds,
+      matchedRuleIds: effectiveTier1.matchedRuleIds,
       iocs: merged.iocs,
       evidenceBundle: merged.evidenceBundle,
-    },
-    {
-      status: 200,
-      headers: NO_STORE_HEADERS,
-    }
-  );
+      tier1Verdict: tier1BaselineVerdict,
+      tier1RiskScore: tier1BaselineRiskScore,
+    };
+  };
+
+  if (new URL(request.url).searchParams.get("stream") === "1") {
+    return createAnalyzeStreamResponse({
+      tier1,
+      locale: input.locale,
+      hasImage,
+      rulesUnavailable,
+      iocSightings,
+      latencySoFarMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      latencyBreakdownSoFar: { dbReadMs, tier1Ms, reputationMs },
+      computeFinal: finalizeAnalyzePayload,
+    });
+  }
+
+  return NextResponse.json(await finalizeAnalyzePayload(), {
+    status: 200,
+    headers: NO_STORE_HEADERS,
+  });
 }
