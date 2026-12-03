@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-03T08:22:30.531Z",
+  "generatedAt": "2026-12-03T10:13:38.236Z",
   "mode": "tier1_embed",
   "dataset": "hard",
   "semanticMatcher": "loaded",
@@ -9,66 +9,66 @@
       "name": "Hard Blind Benchmark",
       "n": 40,
       "counts": {
-        "TP": 30,
-        "FP": 7,
-        "TN": 3,
-        "FN": 0,
-        "exactMatches": 18
+        "TP": 16,
+        "FP": 0,
+        "TN": 10,
+        "FN": 14,
+        "exactMatches": 13
       },
       "rates": {
         "recall": {
-          "successes": 30,
+          "successes": 16,
           "total": 30,
-          "rate": 1,
-          "lower": 0.8864829086095221,
-          "upper": 1
+          "rate": 0.5333333333333333,
+          "lower": 0.3614201328152505,
+          "upper": 0.6976787277587178
         },
         "precision": {
-          "successes": 30,
-          "total": 37,
-          "rate": 0.8108108108108109,
-          "lower": 0.6579498842904441,
-          "upper": 0.9052014124266288
+          "successes": 16,
+          "total": 16,
+          "rate": 1,
+          "lower": 0.8063865817272802,
+          "upper": 1
         },
         "fpr": {
-          "successes": 7,
+          "successes": 0,
           "total": 10,
-          "rate": 0.7,
-          "lower": 0.39677321997956516,
-          "upper": 0.892210712513788
+          "rate": 0,
+          "lower": 0,
+          "upper": 0.2775401687666166
         },
         "exact4Level": {
-          "successes": 18,
+          "successes": 13,
           "total": 40,
-          "rate": 0.45,
-          "lower": 0.30705075280944694,
-          "upper": 0.6017117011155924
+          "rate": 0.325,
+          "lower": 0.20084316962661725,
+          "upper": 0.4798254191110201
         }
       },
-      "f1": 0.8955223880597014,
+      "f1": 0.6956521739130436,
       "actionMatrix": {
         "ALLOW": {
-          "ALLOW": 3,
-          "WARN": 7,
+          "ALLOW": 10,
+          "WARN": 0,
           "COOLING_OFF": 0,
           "BLOCK": 0
         },
         "WARN": {
-          "ALLOW": 0,
-          "WARN": 3,
-          "COOLING_OFF": 2,
+          "ALLOW": 3,
+          "WARN": 2,
+          "COOLING_OFF": 0,
           "BLOCK": 0
         },
         "COOLING_OFF": {
-          "ALLOW": 0,
+          "ALLOW": 11,
           "WARN": 10,
-          "COOLING_OFF": 12,
+          "COOLING_OFF": 1,
           "BLOCK": 0
         },
         "BLOCK": {
           "ALLOW": 0,
-          "WARN": 0,
-          "COOLING_OFF": 3,
+          "WARN": 3,
+          "COOLING_OFF": 0,
           "BLOCK": 0
         }
       },
@@ -77,17 +77,17 @@
           "group": "evasion_obfuscation",
           "total": 12,
           "scam": 12,
-          "flaggedScam": 12,
+          "flaggedScam": 9,
           "falsePositives": 0,
-          "exact": 6
+          "exact": 2
         },
         {
           "group": "natural_phrasing",
           "total": 12,
           "scam": 12,
-          "flaggedScam": 12,
+          "flaggedScam": 1,
           "falsePositives": 0,
-          "exact": 4
+          "exact": 0
         },
         {
           "group": "new_otp_pin",
@@ -95,7 +95,7 @@
           "scam": 1,
           "flaggedScam": 1,
           "falsePositives": 0,
-          "exact": 1
+          "exact": 0
         },
         {
           "group": "new_investment_return",
@@ -103,7 +103,7 @@
           "scam": 1,
           "flaggedScam": 1,
           "falsePositives": 0,
-          "exact": 1
+          "exact": 0
         },
         {
           "group": "new_loan_insurance_fee",
@@ -111,7 +111,7 @@
           "scam": 1,
           "flaggedScam": 1,
           "falsePositives": 0,
-          "exact": 1
+          "exact": 0
         },
         {
           "group": "new_prize_tax",
@@ -119,7 +119,7 @@
           "scam": 1,
           "flaggedScam": 1,
           "falsePositives": 0,
-          "exact": 1
+          "exact": 0
         },
         {
           "group": "new_mule_account",
@@ -127,7 +127,7 @@
           "scam": 1,
           "flaggedScam": 1,
           "falsePositives": 0,
-          "exact": 0
+          "exact": 1
         },
         {
           "group": "new_customs_notice",
@@ -135,20 +135,20 @@
           "scam": 1,
           "flaggedScam": 1,
           "falsePositives": 0,
-          "exact": 1
+          "exact": 0
         },
         {
           "group": "clean_hard",
           "total": 10,
           "scam": 0,
           "flaggedScam": 0,
-          "falsePositives": 7,
-          "exact": 3
+          "falsePositives": 0,
+          "exact": 10
         }
       ],
       "latency": {
-        "p50Tier1Ms": 378.433,
-        "p95Tier1Ms": 486.206,
+        "p50Tier1Ms": 359.287,
+        "p95Tier1Ms": 409.486,
         "p50AiMs": null,
         "p95AiMs": null
       },
@@ -164,8 +164,8 @@
           "group": "evasion_obfuscation",
           "isScam": true,
           "expectedAction": "BLOCK",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 75,
+          "actualVerdict": "WARN",
+          "riskScore": 54,
           "signals": [
             "IMPERSONATION_POLICE_VNEID",
             "SEMANTIC_SCAM_SCRIPT_MATCH"
@@ -174,7 +174,9 @@
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 589.776,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 618.11,
           "aiMs": null
         },
         {
@@ -182,17 +184,18 @@
           "group": "evasion_obfuscation",
           "isScam": true,
           "expectedAction": "BLOCK",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 64,
+          "actualVerdict": "WARN",
+          "riskScore": 25,
           "signals": [
-            "URGENCY_PRESSURE",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
+            "URGENCY_PRESSURE"
           ],
           "fallbackMode": null,
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 393.784,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 409.486,
           "aiMs": null
         },
         {
@@ -200,267 +203,6 @@
           "group": "evasion_obfuscation",
           "isScam": true,
           "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 55,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 361.632,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-04",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 66,
-          "signals": [
-            "TASK_SCAM_CTV",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 395.431,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-05",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 55,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 423.935,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-06",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 54,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 401.559,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-07",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "BLOCK",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 68,
-          "signals": [
-            "APK_MALWARE_LURE",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 368.748,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-08",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 73,
-          "signals": [
-            "IMPERSONATION_UTILITY_EVN",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 415.305,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-09",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 65,
-          "signals": [
-            "INVESTMENT_GUARANTEED_RETURN",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 450.412,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-10",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 63,
-          "signals": [
-            "LOAN_ADVANCE_FEE",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 453.223,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-11",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "WARN",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 72,
-          "signals": [
-            "MULE_ACCOUNT_RENTAL",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 357.195,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-12",
-          "group": "evasion_obfuscation",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 42,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 381.716,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-13",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 55,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 398.981,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-14",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 43,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 518.321,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-15",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 35,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 486.206,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-16",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 49,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 355.344,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-17",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 51,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 373.245,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-18",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "WARN",
           "actualVerdict": "WARN",
           "riskScore": 28,
           "signals": [
@@ -470,291 +212,35 @@
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 363.339,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 372.198,
           "aiMs": null
         },
         {
-          "id": "HARD-19",
-          "group": "natural_phrasing",
+          "id": "HARD-04",
+          "group": "evasion_obfuscation",
           "isScam": true,
           "expectedAction": "COOLING_OFF",
           "actualVerdict": "WARN",
-          "riskScore": 52,
+          "riskScore": 40,
           "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
+            "TASK_SCAM_CTV"
           ],
           "fallbackMode": null,
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 382.498,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 384.062,
           "aiMs": null
         },
         {
-          "id": "HARD-20",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "WARN",
-          "actualVerdict": "WARN",
-          "riskScore": 33,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 434.557,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-21",
-          "group": "natural_phrasing",
+          "id": "HARD-05",
+          "group": "evasion_obfuscation",
           "isScam": true,
           "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 35,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 376.743,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-22",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 47,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 408.611,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-23",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "WARN",
-          "actualVerdict": "WARN",
-          "riskScore": 48,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 370.126,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-24",
-          "group": "natural_phrasing",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "WARN",
-          "riskScore": 33,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 376.18,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-25",
-          "group": "new_otp_pin",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 66,
-          "signals": [
-            "OTP_CREDENTIAL_REQUEST",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 359.818,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-26",
-          "group": "new_investment_return",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 65,
-          "signals": [
-            "INVESTMENT_GUARANTEED_RETURN",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 336.384,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-27",
-          "group": "new_loan_insurance_fee",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 62,
-          "signals": [
-            "LOAN_ADVANCE_FEE",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 369.819,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-28",
-          "group": "new_prize_tax",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 68,
-          "signals": [
-            "PRIZE_FEE_SCAM",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 387.106,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-29",
-          "group": "new_mule_account",
-          "isScam": true,
-          "expectedAction": "WARN",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 71,
-          "signals": [
-            "MULE_ACCOUNT_RENTAL",
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 372.702,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-30",
-          "group": "new_customs_notice",
-          "isScam": true,
-          "expectedAction": "COOLING_OFF",
-          "actualVerdict": "COOLING_OFF",
-          "riskScore": 55,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 409.705,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-31",
-          "group": "clean_hard",
-          "isScam": false,
-          "expectedAction": "ALLOW",
-          "actualVerdict": "WARN",
-          "riskScore": 27,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 372.999,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-32",
-          "group": "clean_hard",
-          "isScam": false,
-          "expectedAction": "ALLOW",
-          "actualVerdict": "WARN",
-          "riskScore": 51,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 389.39,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-33",
-          "group": "clean_hard",
-          "isScam": false,
-          "expectedAction": "ALLOW",
-          "actualVerdict": "WARN",
-          "riskScore": 33,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 358.946,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-34",
-          "group": "clean_hard",
-          "isScam": false,
-          "expectedAction": "ALLOW",
-          "actualVerdict": "WARN",
-          "riskScore": 29,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
-          "fallbackMode": null,
-          "fallbackReason": null,
-          "aiAttempts": 0,
-          "semanticApplied": true,
-          "tier1Ms": 378.433,
-          "aiMs": null
-        },
-        {
-          "id": "HARD-35",
-          "group": "clean_hard",
-          "isScam": false,
-          "expectedAction": "ALLOW",
           "actualVerdict": "ALLOW",
           "riskScore": 22,
           "signals": [
@@ -764,16 +250,148 @@
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 378.338,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 372.092,
           "aiMs": null
         },
         {
-          "id": "HARD-36",
-          "group": "clean_hard",
-          "isScam": false,
-          "expectedAction": "ALLOW",
+          "id": "HARD-06",
+          "group": "evasion_obfuscation",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 374.364,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-07",
+          "group": "evasion_obfuscation",
+          "isScam": true,
+          "expectedAction": "BLOCK",
           "actualVerdict": "WARN",
-          "riskScore": 31,
+          "riskScore": 45,
+          "signals": [
+            "APK_MALWARE_LURE"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 381.832,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-08",
+          "group": "evasion_obfuscation",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "COOLING_OFF",
+          "riskScore": 55,
+          "signals": [
+            "IMPERSONATION_UTILITY_EVN",
+            "SEMANTIC_SCAM_SCRIPT_MATCH"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 368.096,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-09",
+          "group": "evasion_obfuscation",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 40,
+          "signals": [
+            "INVESTMENT_GUARANTEED_RETURN"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 639.427,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-10",
+          "group": "evasion_obfuscation",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 40,
+          "signals": [
+            "LOAN_ADVANCE_FEE"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 351.081,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-11",
+          "group": "evasion_obfuscation",
+          "isScam": true,
+          "expectedAction": "WARN",
+          "actualVerdict": "WARN",
+          "riskScore": 50,
+          "signals": [
+            "MULE_ACCOUNT_RENTAL"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 359.732,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-12",
+          "group": "evasion_obfuscation",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 362.059,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-13",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 27,
           "signals": [
             "SEMANTIC_SCAM_SCRIPT_MATCH"
           ],
@@ -781,7 +399,412 @@
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 440.015,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 359.069,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-14",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 336.073,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-15",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 361.867,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-16",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 349.135,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-17",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 346.465,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-18",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "WARN",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 369.968,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-19",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 356.772,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-20",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "WARN",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 402.794,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-21",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 342.549,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-22",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 364.299,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-23",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "WARN",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 355.341,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-24",
+          "group": "natural_phrasing",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 336.56,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-25",
+          "group": "new_otp_pin",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 45,
+          "signals": [
+            "OTP_CREDENTIAL_REQUEST"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 347.311,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-26",
+          "group": "new_investment_return",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 40,
+          "signals": [
+            "INVESTMENT_GUARANTEED_RETURN"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 363.442,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-27",
+          "group": "new_loan_insurance_fee",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 40,
+          "signals": [
+            "LOAN_ADVANCE_FEE"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 368.83,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-28",
+          "group": "new_prize_tax",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 40,
+          "signals": [
+            "PRIZE_FEE_SCAM"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 355.112,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-29",
+          "group": "new_mule_account",
+          "isScam": true,
+          "expectedAction": "WARN",
+          "actualVerdict": "WARN",
+          "riskScore": 50,
+          "signals": [
+            "MULE_ACCOUNT_RENTAL"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 348.651,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-30",
+          "group": "new_customs_notice",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "WARN",
+          "riskScore": 37,
+          "signals": [
+            "SEMANTIC_SCAM_SCRIPT_MATCH"
+          ],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 344.534,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-31",
+          "group": "clean_hard",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 339.758,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-32",
+          "group": "clean_hard",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 348.016,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-33",
+          "group": "clean_hard",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 374.681,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-34",
+          "group": "clean_hard",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 359.287,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-35",
+          "group": "clean_hard",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 341.024,
+          "aiMs": null
+        },
+        {
+          "id": "HARD-36",
+          "group": "clean_hard",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": null,
+          "fallbackReason": null,
+          "aiAttempts": 0,
+          "semanticApplied": true,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 378.179,
           "aiMs": null
         },
         {
@@ -790,15 +813,15 @@
           "isScam": false,
           "expectedAction": "ALLOW",
           "actualVerdict": "ALLOW",
-          "riskScore": 18,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
+          "riskScore": 0,
+          "signals": [],
           "fallbackMode": null,
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 358.393,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 342.325,
           "aiMs": null
         },
         {
@@ -807,15 +830,15 @@
           "isScam": false,
           "expectedAction": "ALLOW",
           "actualVerdict": "ALLOW",
-          "riskScore": 23,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
+          "riskScore": 0,
+          "signals": [],
           "fallbackMode": null,
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 335.074,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 343.44,
           "aiMs": null
         },
         {
@@ -823,16 +846,16 @@
           "group": "clean_hard",
           "isScam": false,
           "expectedAction": "ALLOW",
-          "actualVerdict": "WARN",
-          "riskScore": 38,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
           "fallbackMode": null,
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 381.717,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 369.989,
           "aiMs": null
         },
         {
@@ -840,16 +863,16 @@
           "group": "clean_hard",
           "isScam": false,
           "expectedAction": "ALLOW",
-          "actualVerdict": "WARN",
-          "riskScore": 30,
-          "signals": [
-            "SEMANTIC_SCAM_SCRIPT_MATCH"
-          ],
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
           "fallbackMode": null,
           "fallbackReason": null,
           "aiAttempts": 0,
           "semanticApplied": true,
-          "tier1Ms": 376.72,
+          "ragHintCount": 0,
+          "ragTopSimilarity": null,
+          "tier1Ms": 354.533,
           "aiMs": null
         }
       ]

@@ -23,6 +23,8 @@ import {
   rankSimilarScamScripts,
   SEMANTIC_EMBEDDING_DIM,
   SEMANTIC_EMBEDDING_MODEL,
+  SEMANTIC_SIMILARITY_CEILING,
+  SEMANTIC_SIMILARITY_FLOOR,
   type ScamCorpusEntry,
 } from "@/lib/core/semantic-matcher";
 import {
@@ -208,14 +210,22 @@ describe("Slice 5B — Offline Vector Quantization, Cosine, Weighting & Leave-On
     expect(cosineSimilarityInt8([], [])).toBe(0);
   });
 
-  it("computes exact computeSemanticMatchWeight ramp (0 at <=0.72, 28 at 0.81, 55 at >=0.90)", () => {
+  it("computes exact computeSemanticMatchWeight ramp from the dev-calibrated SEMANTIC_SIMILARITY_FLOOR to SEMANTIC_SIMILARITY_CEILING", () => {
+    // Calibrated on the 29 clean golden + holdout rows only (max clean cosine 0.8978): floor 0.90, ceiling 0.97.
+    expect(SEMANTIC_SIMILARITY_FLOOR).toBe(0.9);
+    expect(SEMANTIC_SIMILARITY_CEILING).toBe(
+      Math.min(0.98, Number((SEMANTIC_SIMILARITY_FLOOR + 0.07).toFixed(2)))
+    );
+
+    const mid = (SEMANTIC_SIMILARITY_FLOOR + SEMANTIC_SIMILARITY_CEILING) / 2;
     expect(computeSemanticMatchWeight(-0.2)).toBe(0);
     expect(computeSemanticMatchWeight(0)).toBe(0);
-    expect(computeSemanticMatchWeight(0.719)).toBe(0);
-    expect(computeSemanticMatchWeight(0.72)).toBe(0);
-    expect(computeSemanticMatchWeight(0.81)).toBe(28);
-    expect(computeSemanticMatchWeight(0.9)).toBe(55);
-    expect(computeSemanticMatchWeight(0.98)).toBe(55);
+    expect(computeSemanticMatchWeight(0.8978)).toBe(0);
+    expect(computeSemanticMatchWeight(SEMANTIC_SIMILARITY_FLOOR - 0.001)).toBe(0);
+    expect(computeSemanticMatchWeight(SEMANTIC_SIMILARITY_FLOOR)).toBe(0);
+    expect([27, 28]).toContain(computeSemanticMatchWeight(mid));
+    expect(computeSemanticMatchWeight(SEMANTIC_SIMILARITY_CEILING)).toBe(55);
+    expect(computeSemanticMatchWeight(0.995)).toBe(55);
     expect(computeSemanticMatchWeight(Number.NaN)).toBe(0);
   });
 
@@ -405,21 +415,21 @@ describe("Slice 5B — matchSemanticScamScript & POST /api/analyze Parallel Fail
     expect(leaveOneOutRes.matches[0]?.id).toBe("EVAL-06");
   });
 
-  it("calls gemini-embedding-001 (768d, SEMANTIC_SIMILARITY), masks PII, elevates /api/analyze, and persists compactVector256", async () => {
+  it("RAG Advisory (v2): embeds masked text, persists compactVector256, sends semanticRagHints to Gemini, and never forces a clean ALLOW up to WARN", async () => {
     process.env.GEMINI_API_KEY = "fake-embedding-and-analyze-key";
 
-    // Return a 768d vector matching EVAL-01 (indices [0,1,2,3])
+    // Return a 768d vector matching EVAL-01 (indices [0,1,2,3]) => cosine ~1.0 > SEMANTIC_SIMILARITY_FLOOR
     const matchedFloat768 = makeBasisVector(768, [0, 1, 2, 3], [2, 2, 2, 2]);
     mockEmbedContent.mockResolvedValueOnce({
       embeddings: [{ values: matchedFloat768 }],
     });
-    // Gemini Tier 2 tries to return ALLOW (5) -> Monotonic Safety Floor preserves semantic COOLING_OFF (55)
+    // Gemini confirms the message is clean despite the semantic hint
     mockGenerateContent.mockResolvedValueOnce({
       text: JSON.stringify({
         riskScore: 5,
         verdict: "ALLOW",
-        explanationVi: "Tin nhắn cần đối chiếu kỹ với kịch bản lừa đảo tương tự.",
-        explanationEn: "Verify carefully against similar scam scripts.",
+        explanationVi: "Tin nhắn phối hợp công việc bình thường.",
+        explanationEn: "Ordinary work coordination message.",
         manipulationTacticsVi: [],
         manipulationTacticsEn: [],
         extractedRecipientName: null,
@@ -448,6 +458,7 @@ describe("Slice 5B — matchSemanticScamScript & POST /api/analyze Parallel Fail
     expect(res.status).toBe(200);
     const body = (await res.json()) as AnalyzeApiResponse;
 
+    // (a) embedding call: gemini-embedding-001, 768d, SEMANTIC_SIMILARITY, PII masked
     expect(mockEmbedContent).toHaveBeenCalledTimes(1);
     const embedArg = mockEmbedContent.mock.calls[0]?.[0] as {
       model: string;
@@ -464,28 +475,88 @@ describe("Slice 5B — matchSemanticScamScript & POST /api/analyze Parallel Fail
     expect(embedArg.config.taskType).toBe("SEMANTIC_SIMILARITY");
     expect(embedArg.config.abortSignal).toBeDefined();
 
+    // (a) the Gemini prompt carries semanticRagHints inside an intact, single context fence
+    expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+    const genArg = mockGenerateContent.mock.calls[0]?.[0] as {
+      contents: Array<{ parts: Array<{ text?: string }> }>;
+      config: { systemInstruction: string };
+    };
+    const promptText = genArg.contents[0]?.parts[0]?.text ?? "";
+    expect(promptText).toContain("semanticRagHints");
+    expect(promptText).toContain("EVAL-01");
+    expect(promptText).not.toContain(rawPhone);
+    expect(promptText.split("</deterministic_tier1_context>")).toHaveLength(2);
+    expect(genArg.config.systemInstruction).toContain(
+      "SEMANTIC RAG HINTS (ADVISORY ONLY)"
+    );
+
+    // (b) clean ALLOW from Gemini stays ALLOW: semantic hints are not part of the Monotonic Safety Floor
+    expect(body.verdict).toBe("ALLOW");
+    expect(body.riskScore).toBe(5);
+    expect(body.similarScripts).toEqual([]);
+    expect(
+      body.evidenceBundle.heuristicSignals.some(
+        (s) => s.code === "SEMANTIC_SCAM_SCRIPT_MATCH"
+      )
+    ).toBe(false);
+    expect(Number.isInteger(body.latencyBreakdown?.embeddingMs)).toBe(true);
+
+    // (a) persisted evidenceBundle still stores compact 256d int8 vector for Phase 2 clustering
+    const persistedArg = vi.mocked(persistScanCaseWithIocs).mock.calls[0]?.[0];
+    expect(persistedArg?.evidenceBundle.semanticVector256).toHaveLength(
+      COMPACT_VECTOR_DIM
+    );
+  });
+
+  it("RAG Advisory (v2): returns full similarScripts when Gemini escalates to COOLING_OFF 65", async () => {
+    process.env.GEMINI_API_KEY = "fake-embedding-and-analyze-key";
+
+    const matchedFloat768 = makeBasisVector(768, [0, 1, 2, 3], [2, 2, 2, 2]);
+    mockEmbedContent.mockResolvedValueOnce({
+      embeddings: [{ values: matchedFloat768 }],
+    });
+    mockGenerateContent.mockResolvedValueOnce({
+      text: JSON.stringify({
+        riskScore: 65,
+        verdict: "COOLING_OFF",
+        explanationVi: "Kịch bản giống giả danh cơ quan chức năng.",
+        explanationEn: "Script resembles authority impersonation.",
+        manipulationTacticsVi: ["Mạo danh cơ quan chức năng"],
+        manipulationTacticsEn: ["Authority impersonation"],
+        extractedRecipientName: null,
+        extractedChatSummaryVi: null,
+        extractedChatSummaryEn: null,
+        scamCategory: "impersonation_police_vneid",
+        reverseQuestionsVi: ["Câu 1?", "Câu 2?", "Câu 3?"],
+        reverseQuestionsEn: ["Q1?", "Q2?", "Q3?"],
+      }),
+    });
+
+    const res = await analyzePost(
+      new Request("http://localhost/api/analyze", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-real-ip": "203.0.113.94",
+        },
+        body: JSON.stringify({
+          text: "Anh là cán bộ phụ trách hồ sơ, em cần phối hợp xác minh tài khoản trong buổi chiều hôm nay nhé",
+          locale: "vi",
+        }),
+      })
+    );
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as AnalyzeApiResponse;
+
+    // (c) Gemini's escalation is kept and the matching scripts are returned to Surface 1
     expect(body.verdict).toBe("COOLING_OFF");
-    expect(body.riskScore).toBe(55);
+    expect(body.riskScore).toBe(65);
     expect(body.similarScripts?.length).toBeGreaterThanOrEqual(1);
     expect(body.similarScripts?.[0]).toMatchObject({
       id: "EVAL-01",
       group: "impersonation_police_vneid",
     });
     expect(body.similarScripts?.[0]?.similarity).toBeGreaterThan(0.99);
-    expect(Number.isInteger(body.latencyBreakdown?.embeddingMs)).toBe(true);
-    expect(
-      body.evidenceBundle.heuristicSignals.some(
-        (s) =>
-          s.code === "SEMANTIC_SCAM_SCRIPT_MATCH" &&
-          s.category === "semantic_match"
-      )
-    ).toBe(true);
-
-    // Persisted evidenceBundle stores compact 256d int8 vector for Phase 2 clustering
-    const persistedArg = vi.mocked(persistScanCaseWithIocs).mock.calls[0]?.[0];
-    expect(persistedArg?.evidenceBundle.semanticVector256).toHaveLength(
-      COMPACT_VECTOR_DIM
-    );
   });
 
   it("keeps HTTP 200 fail-open on /api/analyze when embedContent throws or times out", async () => {

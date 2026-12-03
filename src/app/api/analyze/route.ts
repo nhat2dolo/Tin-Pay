@@ -6,7 +6,6 @@ import { maskPersonName, maskPiiText } from "@/lib/core/prompt-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
 import {
   applyIocReputation,
-  applySemanticMatch,
   evaluateTier1Scan,
   isEligibleReputationIoc,
   type ActiveFraudRule,
@@ -320,9 +319,11 @@ export async function POST(request: Request) {
   const tier1BaselineRiskScore = tier1.riskScore;
 
   const finalizeAnalyzePayload = async () => {
-    let effectiveTier1 = tier1;
+    // RAG Advisory architecture (v2): the Monotonic Safety Floor only covers Tier 1 Deterministic +
+    // IOC Reputation. Semantic matches are passed to Gemini as hints and never merged into the floor.
+    const effectiveTier1 = tier1;
     let embeddingMs = 0;
-    let similarScripts: Array<{
+    let matchedSimilarScripts: Array<{
       id: string;
       group: string;
       snippet: string;
@@ -344,21 +345,18 @@ export async function POST(request: Request) {
         ) {
           semanticVector256 = semanticResult.compactVector256;
         }
-        if (semanticResult.weight > 0 && semanticResult.matches.length > 0) {
-          effectiveTier1 = applySemanticMatch(effectiveTier1, semanticResult);
-          similarScripts = semanticResult.matches
-            .filter((item) => item.similarity > SEMANTIC_SIMILARITY_FLOOR)
-            .slice(0, 3)
-            .map((item) => ({
-              id: item.id,
-              group: item.group,
-              snippet: maskPiiText(item.snippet),
-              similarity: item.similarity,
-            }));
-        }
+        matchedSimilarScripts = semanticResult.matches
+          .filter((item) => item.similarity > SEMANTIC_SIMILARITY_FLOOR)
+          .slice(0, 3)
+          .map((item) => ({
+            id: item.id,
+            group: item.group,
+            snippet: maskPiiText(item.snippet),
+            similarity: item.similarity,
+          }));
       } catch {
         // Fail-open: embedding error must never break HTTP 200
-        similarScripts = [];
+        matchedSimilarScripts = [];
         semanticVector256 = null;
       }
     } else {
@@ -372,8 +370,11 @@ export async function POST(request: Request) {
       amountVnd: input.amountVnd,
       image: validatedImage,
       locale: input.locale,
+      similarScripts: matchedSimilarScripts,
     });
     const aiMs = Math.max(0, Math.round(performance.now() - aiStartedAt));
+    // Never show the "similar scam script" card on a green ALLOW result.
+    const similarScripts = merged.verdict === "ALLOW" ? [] : matchedSimilarScripts;
 
     const ocrSummaryVi = merged.extractedChatSummaryVi?.trim() ?? "";
     const hasRealTier1Summary =

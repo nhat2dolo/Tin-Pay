@@ -6,14 +6,19 @@ import {
   type AnalyzeCircuitBreakerOutput,
   type AnalyzeCircuitBreakerParams,
   type FallbackReason,
+  type SemanticRagScript,
 } from "@/lib/core/gemini-analyzer";
+import { maskPiiText } from "@/lib/core/prompt-guard";
 import {
   applyIocReputation,
   applySemanticMatch,
   evaluateTier1Scan,
   type Tier1ScanResult,
 } from "@/lib/core/rule-engine";
-import { matchSemanticScamScript } from "@/lib/core/semantic-matcher";
+import {
+  matchSemanticScamScript,
+  SEMANTIC_SIMILARITY_FLOOR,
+} from "@/lib/core/semantic-matcher";
 import { buildVietQrPayload } from "@/lib/core/vietqr";
 import type { FallbackMode, VerdictLevel } from "@/lib/db/schema";
 
@@ -64,6 +69,10 @@ export interface EvalCaseOutcome {
   aiAttempts: number;
   /** True when the optional semantic matcher produced a usable Tier 1 result for this case. */
   semanticApplied: boolean;
+  /** Hybrid only: number of semantic RAG hints (above the similarity floor) passed to Gemini. */
+  ragHintCount: number;
+  /** Hybrid only: top cosine similarity returned by retrieval (even below the floor), else null. */
+  ragTopSimilarity: number | null;
   /** Tier 1 (+ optional semantic matcher) latency. */
   tier1Ms: number;
   /** Latency of the last Gemini call (retries and pauses excluded). */
@@ -379,6 +388,44 @@ export type ApplySemanticMatchFn = (
 
 export type SemanticMatcherStatus = "unloaded" | "loaded" | "unavailable";
 
+export interface RetrievedSimilarScripts {
+  hints: SemanticRagScript[];
+  topSimilarity: number | null;
+}
+
+/** Hybrid-mode retrieval contract: RAG hints for Gemini, never merged into Tier 1. */
+export type RetrieveSimilarScriptsFn = (input: {
+  caseId?: string;
+  text: string;
+}) => Promise<RetrievedSimilarScripts>;
+
+/**
+ * Mirrors `/api/analyze` (v2 RAG Advisory): embeds the masked text, keeps up to 3 matches above
+ * `SEMANTIC_SIMILARITY_FLOOR` (leave-one-out via `excludeId`) and masks every snippet.
+ */
+export async function retrieveSimilarScriptsForEval(input: {
+  caseId?: string;
+  text: string;
+}): Promise<RetrievedSimilarScripts> {
+  const result = await matchSemanticScamScript({
+    rawText: input.text,
+    excludeId: input.caseId,
+  });
+  const hints = result.matches
+    .filter((item) => item.similarity > SEMANTIC_SIMILARITY_FLOOR)
+    .slice(0, 3)
+    .map((item) => ({
+      id: item.id,
+      group: item.group,
+      snippet: maskPiiText(item.snippet),
+      similarity: item.similarity,
+    }));
+  return {
+    hints,
+    topSimilarity: result.matches.length > 0 ? result.maxSimilarity : null,
+  };
+}
+
 let semanticMatcherFn: ApplySemanticMatchFn | null = null;
 let semanticMatcherStatus: SemanticMatcherStatus = "unloaded";
 
@@ -436,6 +483,11 @@ export interface EvalDeps {
   sleep?: (ms: number) => Promise<void>;
   /** `undefined` => try the real module; `null` => force "unavailable". */
   applySemanticMatch?: ApplySemanticMatchFn | null;
+  /**
+   * Hybrid-mode RAG retrieval override. `undefined` => real retrieval unless `applySemanticMatch`
+   * is `null` (offline tests); `null` => no retrieval.
+   */
+  retrieveSimilarScripts?: RetrieveSimilarScriptsFn | null;
   maxRetries?: number;
   retryDelayMs?: number;
 }
@@ -487,7 +539,11 @@ export async function evaluateEvalCase(
   );
 
   let semanticApplied = false;
-  if (mode === "tier1_embed" || mode === "hybrid") {
+  let ragHintCount = 0;
+  let ragTopSimilarity: number | null = null;
+  let similarScripts: SemanticRagScript[] = [];
+  if (mode === "tier1_embed") {
+    // Standalone embedding layer: fused into Tier 1 via applySemanticMatch (no Gemini).
     const matcher =
       deps.applySemanticMatch !== undefined
         ? deps.applySemanticMatch
@@ -507,6 +563,32 @@ export async function evaluateEvalCase(
         }
       } catch {
         // A failing matcher must never break the benchmark: keep the pure Tier 1 result.
+      }
+    }
+  } else if (mode === "hybrid" && row.chatText.trim().length > 0) {
+    // v2 RAG Advisory (same as /api/analyze): hints go to Gemini, Tier 1 floor stays deterministic.
+    const retrieve =
+      deps.retrieveSimilarScripts !== undefined
+        ? deps.retrieveSimilarScripts
+        : deps.applySemanticMatch === null
+          ? null
+          : (await loadSemanticMatcher())
+            ? retrieveSimilarScriptsForEval
+            : null;
+    if (retrieve) {
+      try {
+        const retrieved = await retrieve({ caseId: row.id, text: row.chatText });
+        similarScripts = Array.isArray(retrieved.hints) ? retrieved.hints.slice(0, 3) : [];
+        ragHintCount = similarScripts.length;
+        ragTopSimilarity =
+          typeof retrieved.topSimilarity === "number" &&
+          Number.isFinite(retrieved.topSimilarity)
+            ? retrieved.topSimilarity
+            : null;
+        semanticApplied = true;
+      } catch {
+        // Retrieval failure must never break the benchmark: Gemini runs without hints.
+        similarScripts = [];
       }
     }
   }
@@ -536,6 +618,7 @@ export async function evaluateEvalCase(
         amountVnd: row.amount,
         image,
         locale: "vi",
+        similarScripts,
       });
       aiMs = performance.now() - a0;
       if (!shouldRetryTier2(hybrid) || aiAttempts > maxRetries) {
@@ -560,6 +643,8 @@ export async function evaluateEvalCase(
     fallbackReason,
     aiAttempts,
     semanticApplied,
+    ragHintCount,
+    ragTopSimilarity,
     tier1Ms,
     aiMs,
   };
@@ -949,6 +1034,8 @@ export interface EvalReportSection {
     fallbackReason: FallbackReason | null;
     aiAttempts: number;
     semanticApplied: boolean;
+    ragHintCount: number;
+    ragTopSimilarity: number | null;
     tier1Ms: number;
     aiMs: number | null;
   }>;
@@ -1010,6 +1097,9 @@ function buildReportSection(
       fallbackReason: item.fallbackReason,
       aiAttempts: item.aiAttempts,
       semanticApplied: item.semanticApplied,
+      ragHintCount: item.ragHintCount,
+      ragTopSimilarity:
+        item.ragTopSimilarity === null ? null : Math.round(item.ragTopSimilarity * 10_000) / 10_000,
       tier1Ms: round3(item.tier1Ms),
       aiMs: item.aiMs === null ? null : round3(item.aiMs),
     })),

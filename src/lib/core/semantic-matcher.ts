@@ -8,8 +8,13 @@ export const SEMANTIC_EMBEDDING_DIM = 768;
 export const COMPACT_VECTOR_DIM = 256;
 export const DEFAULT_EMBEDDING_TIMEOUT_MS = 2_000;
 export const MIN_SEMANTIC_TEXT_LENGTH = 25;
-export const SEMANTIC_SIMILARITY_FLOOR = 0.72;
-export const SEMANTIC_SIMILARITY_CEILING = 0.90;
+/**
+ * Calibrated 2026-12-03 on the 29 clean rows of eval-golden-40 + eval-holdout-34 ONLY (never eval-hard-40):
+ * clean cosine min 0.7654 / p95 0.8975 / max 0.8978. Rule: ceil2(max(0.84, p95 + 0.02)) = 0.92,
+ * capped at 0.90 so near-verbatim scripts can still match. Ceiling = min(0.98, floor + 0.07).
+ */
+export const SEMANTIC_SIMILARITY_FLOOR = 0.90;
+export const SEMANTIC_SIMILARITY_CEILING = 0.97;
 export const MAX_SEMANTIC_WEIGHT = 55;
 
 export interface ScamCorpusEntry {
@@ -169,7 +174,7 @@ export function cosineSimilarityInt8Pair(
 
 /**
  * Maps cosine similarity into Tier 1 Noisy-OR weight `[0..55]`:
- * `0` for `sim <= 0.72`, linear ramp up to `55` for `sim >= 0.90`.
+ * `0` for `sim <= SEMANTIC_SIMILARITY_FLOOR`, linear ramp up to `55` for `sim >= SEMANTIC_SIMILARITY_CEILING`.
  */
 export function computeSemanticMatchWeight(similarity: number): number {
   if (!Number.isFinite(similarity) || similarity <= SEMANTIC_SIMILARITY_FLOOR) {

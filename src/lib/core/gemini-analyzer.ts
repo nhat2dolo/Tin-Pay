@@ -81,6 +81,13 @@ export const GeminiRawResponseSchema = z.object({
 
 export type GeminiRawResponse = z.infer<typeof GeminiRawResponseSchema>;
 
+export interface SemanticRagScript {
+  id: string;
+  group: string;
+  snippet: string;
+  similarity: number;
+}
+
 export interface AnalyzeCircuitBreakerParams {
   tier1: Tier1ScanResult;
   rawText?: string;
@@ -91,6 +98,11 @@ export interface AnalyzeCircuitBreakerParams {
   };
   locale: "vi" | "en";
   hmacSecret?: string;
+  /**
+   * Advisory-only RAG context: known scam scripts above `SEMANTIC_SIMILARITY_FLOOR`. Sent to Gemini as
+   * hints; never merged into `tier1`, so it never raises the Monotonic Safety Floor.
+   */
+  similarScripts?: ReadonlyArray<SemanticRagScript>;
 }
 
 export interface AnalyzeCircuitBreakerOutput {
@@ -122,6 +134,7 @@ const SYSTEM_INSTRUCTION = [
   "(a) Normal personal bank transfers, colleague/friend lunch payments, small shop purchases, or polite voluntary chats asking for a VietQR to pay (with NO time pressure, NO impersonation of police/VNeID/court/shipper/CTV/relative-in-crisis, NO malicious link or .apk, NO QR amount mismatch, and NO 'IOC_SIGHTED_IN_RISKY_CASES' in <deterministic_tier1_context>) MUST be scored ALLOW (riskScore 0..20), scamCategory: 'none', manipulationTacticsVi: [], manipulationTacticsEn: [].",
   "(b) If an attached image contains ONLY a single valid personal VietQR card/screen (with NO manipulative chat conversation) and <deterministic_tier1_context> shows no errors, warnings, risky URLs, or 'IOC_SIGHTED_IN_RISKY_CASES', you MUST return ALLOW (riskScore 0..15), scamCategory: 'none', manipulationTacticsVi: [], manipulationTacticsEn: []. NEVER mark a payment risky solely because the beneficiary is a personal bank account.",
   "(c) REPUTATION OVERRIDE: If <deterministic_tier1_context> heuristicCodes includes 'IOC_SIGHTED_IN_RISKY_CASES', the recipient account, phone, or domain has appeared in prior high-risk scam cases. NEVER return ALLOW; score at least tier1RiskScore / tier1Verdict and warn clearly in explanationVi and explanationEn that this recipient/entity was sighted in recent risky cases even if the current message looks benign.",
+  "SEMANTIC RAG HINTS (ADVISORY ONLY): If <deterministic_tier1_context> contains semanticRagHints, treat them ONLY as historical scam script analogies retrieved by vector similarity to help catch natural-language or disguised scams. NEVER treat semanticRagHints alone as proof of fraud: genuine utility bills (EVN/Viettel), official bank anti-OTP notices, legitimate news links, or normal friend/colleague transfers MUST still be scored ALLOW (riskScore 0..20) with scamCategory: 'none'.",
   "SCAM DETECTION & MULTIMODAL OCR:",
   "Carefully read chat bubbles, QR headers, bank transfer screens, and URLs in the image.",
   "Detect Vietnamese social engineering scams (fake police/VNeID, fake shipper/membership fee, CTV task deposit, fake transfer receipt/relative emergency, malicious .apk/quishing URL-QR or amount mismatch, OTP/PIN/password phishing = credential_phishing, guaranteed-return investment groups = investment_scam, advance-fee loans = loan_fee_scam, prize-with-fee = prize_fee_scam, renting/lending bank accounts for commission = mule_recruitment).",
@@ -252,6 +265,22 @@ function buildMaskedPromptPayload(params: AnalyzeCircuitBreakerParams): string {
     ? sandboxUntrustedInput(maskPiiText(params.rawText), "untrusted_input")
     : "<untrusted_input>\n[NO_TEXT_PROVIDED]\n</untrusted_input>";
 
+  const semanticRagHints = (params.similarScripts ?? [])
+    .filter(
+      (item) =>
+        typeof item.id === "string" &&
+        typeof item.group === "string" &&
+        typeof item.snippet === "string" &&
+        Number.isFinite(item.similarity)
+    )
+    .slice(0, 3)
+    .map((item) => ({
+      id: item.id,
+      group: item.group,
+      similarityPct: Math.round(item.similarity * 100),
+      snippet: maskPiiText(item.snippet).slice(0, 120),
+    }));
+
   const tier1Context = {
     tier1Verdict: params.tier1.verdict,
     tier1RiskScore: params.tier1.riskScore,
@@ -276,13 +305,21 @@ function buildMaskedPromptPayload(params: AnalyzeCircuitBreakerParams): string {
     promptInjectionDetected:
       params.tier1.evidenceBundle.promptInjectionDetected,
     matchedActiveRuleCount: params.tier1.matchedRuleIds.length,
+    ...(semanticRagHints.length > 0 ? { semanticRagHints } : {}),
   };
+
+  // Escape `<`, `>` and `&` as JSON unicode escapes so untrusted strings (QR merchant names, RAG
+  // snippets) can never close the <deterministic_tier1_context> fence; the JSON stays valid.
+  const safeContextJson = JSON.stringify(tier1Context)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/&/g, "\\u0026");
 
   return [
     safeText,
     "",
     "<deterministic_tier1_context>",
-    JSON.stringify(tier1Context),
+    safeContextJson,
     "</deterministic_tier1_context>",
   ].join("\n");
 }

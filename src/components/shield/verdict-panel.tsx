@@ -569,7 +569,7 @@ export function VerdictPanel({
       </section>
 
       {/* Similar Known Scam Scripts Card (optional, populated when available) */}
-      {similarScripts.length > 0 && (
+      {similarScripts.length > 0 && result.verdict !== "ALLOW" && (
         <section
           data-testid="similar-scripts-card"
           className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-amber-950 shadow-xs sm:p-5"
