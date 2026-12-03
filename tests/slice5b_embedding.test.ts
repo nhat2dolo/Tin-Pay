@@ -388,6 +388,23 @@ describe("Slice 5B — matchSemanticScamScript & POST /api/analyze Parallel Fail
     expect(mockEmbedContent).not.toHaveBeenCalled();
   });
 
+  it("excludes matching corpus entry when excludeId is forwarded through matchSemanticScamScript", async () => {
+    const queryFloat768 = makeBasisVector(768, [0, 1, 2, 3, 10], [1, 1, 1, 1, 0.5]);
+    mockEmbedContent.mockResolvedValueOnce({
+      embeddings: [{ values: queryFloat768 }],
+    });
+
+    const leaveOneOutRes = await matchSemanticScamScript({
+      rawText: "Giả danh cán bộ Công an yêu cầu xác minh VNeID và chuyển tiền ngay",
+      apiKey: "fake-exclude-id-key",
+      excludeId: "EVAL-01",
+    });
+
+    expect(mockEmbedContent).toHaveBeenCalledTimes(1);
+    expect(leaveOneOutRes.matches.map((m) => m.id)).not.toContain("EVAL-01");
+    expect(leaveOneOutRes.matches[0]?.id).toBe("EVAL-06");
+  });
+
   it("calls gemini-embedding-001 (768d, SEMANTIC_SIMILARITY), masks PII, elevates /api/analyze, and persists compactVector256", async () => {
     process.env.GEMINI_API_KEY = "fake-embedding-and-analyze-key";
 

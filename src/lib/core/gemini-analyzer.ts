@@ -370,6 +370,10 @@ export const SIGNAL_TACTIC_LABELS: Readonly<
     vi: "Thực thể từng xuất hiện trong các ca cảnh báo rủi ro gần đây",
     en: "Entity previously sighted in recent high-risk cases",
   },
+  SEMANTIC_SCAM_SCRIPT_MATCH: {
+    vi: "Tương đồng cao với kịch bản lừa đảo đã biết",
+    en: "High semantic similarity to known scam script",
+  },
 };
 
 function buildDeterministicExplanation(

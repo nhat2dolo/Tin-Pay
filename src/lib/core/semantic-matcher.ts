@@ -47,6 +47,7 @@ export interface MatchSemanticScamScriptParams {
   timeoutMs?: number;
   corpus?: readonly ScamCorpusEntry[];
   topK?: number;
+  excludeId?: string;
 }
 
 const DEFAULT_CORPUS_ENTRIES: readonly ScamCorpusEntry[] = Array.isArray(
@@ -318,6 +319,7 @@ export async function matchSemanticScamScript(
 
     const queryFloatL2 = normalizeL2Vector(rawValues);
     const matches = rankSimilarScamScripts(queryFloatL2, corpus, {
+      excludeId: params.excludeId,
       topK: params.topK ?? 3,
     });
     const maxSimilarity = matches[0]?.similarity ?? 0;

@@ -120,6 +120,10 @@ const PRELIMINARY_SIGNAL_LABELS: Record<string, { vi: string; en: string }> = {
     vi: "Tự xưng cơ quan/tổ chức nhưng nhận tiền qua VietQR cá nhân",
     en: "Claims institutional authority while using a personal VietQR",
   },
+  SEMANTIC_SCAM_SCRIPT_MATCH: {
+    vi: "Tương đồng cao với kịch bản lừa đảo đã biết",
+    en: "High semantic similarity to known scam script",
+  },
 };
 
 /** Mirrors the quota-saver short-circuit in `analyzeWithGeminiCircuitBreaker()`. */
@@ -348,6 +352,7 @@ export function createAnalyzeStreamResponse<
     "tier1" in params ? params.tier1.verdict : params.tier1Verdict;
   const tier1RiskScore =
     "tier1" in params ? params.tier1.riskScore : params.tier1RiskScore;
+  const locale: "vi" | "en" = "locale" in params ? params.locale : "vi";
   const hasImage = Boolean(params.hasImage);
   const preliminary: AnalyzeApiResponse =
     "tier1" in params
@@ -423,7 +428,8 @@ export function createAnalyzeStreamResponse<
           fallbackReason: "provider_error" as const,
           explanationVi: fallbackExplanationVi,
           explanationEn: fallbackExplanationEn,
-          explanation: fallbackExplanationVi,
+          explanation:
+            locale === "en" ? fallbackExplanationEn : fallbackExplanationVi,
           tier1Verdict,
           tier1RiskScore,
         };

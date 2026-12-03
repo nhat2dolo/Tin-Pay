@@ -9,9 +9,11 @@ import {
 } from "@/lib/core/gemini-analyzer";
 import {
   applyIocReputation,
+  applySemanticMatch,
   evaluateTier1Scan,
   type Tier1ScanResult,
 } from "@/lib/core/rule-engine";
+import { matchSemanticScamScript } from "@/lib/core/semantic-matcher";
 import { buildVietQrPayload } from "@/lib/core/vietqr";
 import type { FallbackMode, VerdictLevel } from "@/lib/db/schema";
 
@@ -357,7 +359,10 @@ export function synthesizeVietQrForRow(row: EvalCsvRow): string | undefined {
 /* Optional semantic matcher (Prompt B branch). Absent => pure Tier 1. */
 /* ------------------------------------------------------------------ */
 
+export const TIER1_EMBED_CASE_PAUSE_MS = 350;
+
 export interface SemanticMatchInput {
+  caseId?: string;
   text: string;
   urls: string[];
   amountVnd: number | undefined;
@@ -365,8 +370,7 @@ export interface SemanticMatchInput {
 }
 
 /**
- * Assumed contract of `applySemanticMatch` in `@/lib/core/semantic-matcher`.
- * Any module that does not satisfy it (or throws) is ignored and the case falls back to pure Tier 1.
+ * Contract bridging the eval harness to `@/lib/core/semantic-matcher` + `applySemanticMatch`.
  */
 export type ApplySemanticMatchFn = (
   tier1: Tier1ScanResult,
@@ -374,8 +378,6 @@ export type ApplySemanticMatchFn = (
 ) => Tier1ScanResult | Promise<Tier1ScanResult>;
 
 export type SemanticMatcherStatus = "unloaded" | "loaded" | "unavailable";
-
-const SEMANTIC_MATCHER_MODULE = "@/lib/core/semantic-matcher";
 
 let semanticMatcherFn: ApplySemanticMatchFn | null = null;
 let semanticMatcherStatus: SemanticMatcherStatus = "unloaded";
@@ -385,27 +387,23 @@ export function getSemanticMatcherStatus(): SemanticMatcherStatus {
 }
 
 /**
- * Loads `applySemanticMatch` through a non-literal dynamic import so this script still type-checks and
- * runs cleanly before the semantic-matcher module exists. Result is cached per process.
+ * Loads the semantic scam-script matcher adapter backed by `matchSemanticScamScript`
+ * (with leave-one-out `excludeId`) and `applySemanticMatch`. Result is cached per process.
  */
 export async function loadSemanticMatcher(): Promise<ApplySemanticMatchFn | null> {
   if (semanticMatcherStatus !== "unloaded") {
     return semanticMatcherFn;
   }
-  try {
-    const mod: unknown = await import(/* @vite-ignore */ SEMANTIC_MATCHER_MODULE);
-    const candidate =
-      typeof mod === "object" && mod !== null
-        ? (mod as { applySemanticMatch?: unknown }).applySemanticMatch
-        : undefined;
-    if (typeof candidate === "function") {
-      semanticMatcherFn = candidate as ApplySemanticMatchFn;
-      semanticMatcherStatus = "loaded";
-    } else {
-      semanticMatcherFn = null;
-      semanticMatcherStatus = "unavailable";
-    }
-  } catch {
+  if (typeof matchSemanticScamScript === "function" && typeof applySemanticMatch === "function") {
+    semanticMatcherFn = async (tier1, input) => {
+      const result = await matchSemanticScamScript({
+        rawText: input.text,
+        excludeId: input.caseId,
+      });
+      return applySemanticMatch(tier1, result);
+    };
+    semanticMatcherStatus = "loaded";
+  } else {
     semanticMatcherFn = null;
     semanticMatcherStatus = "unavailable";
   }
@@ -497,6 +495,7 @@ export async function evaluateEvalCase(
     if (matcher) {
       try {
         const candidate = await matcher(tier1, {
+          caseId: row.id,
           text: row.chatText,
           urls: urls ?? [],
           amountVnd: row.amount,
@@ -594,6 +593,12 @@ export async function runEvalSuite(
       onProgress?.(done, total, outcome);
       if (mode === "hybrid" && done < total) {
         await sleepFn(HYBRID_CASE_PAUSE_MS);
+      } else if (
+        mode === "tier1_embed" &&
+        done < total &&
+        Boolean(process.env.GEMINI_API_KEY?.trim())
+      ) {
+        await sleepFn(TIER1_EMBED_CASE_PAUSE_MS);
       }
     }
     results.push({ split: item.split, rows: item.rows, outcomes });
@@ -1120,9 +1125,9 @@ async function runCli(): Promise<void> {
   process.stdout.write(
     `Tin Pay Eval Harness | mode=${mode} | dataset=${dataset}\n`
   );
-  if (mode === "hybrid" && !process.env.GEMINI_API_KEY?.trim()) {
+  if ((mode === "hybrid" || mode === "tier1_embed") && !process.env.GEMINI_API_KEY?.trim()) {
     process.stderr.write(
-      "[warn] GEMINI_API_KEY is unset; Tier 2 calls will use deterministic_tier1 fallback. Pass --env-file=.env (e.g., .\\node_modules\\.bin\\tsx.cmd --env-file=.env scripts/eval-golden.ts --mode=hybrid)\n"
+      `[warn] GEMINI_API_KEY is unset; ${mode === "hybrid" ? "Tier 2 calls" : "semantic embeddings"} will fall back to deterministic Tier 1. Pass --env-file=.env (e.g., .\\node_modules\\.bin\\tsx.cmd --env-file=.env scripts/eval-golden.ts --mode=${mode})\n`
     );
   }
 
@@ -1131,7 +1136,7 @@ async function runCli(): Promise<void> {
     mode,
     splits,
     {},
-    mode === "hybrid"
+    mode === "hybrid" || mode === "tier1_embed"
       ? (done, total, outcome) => {
           process.stderr.write(
             `[${done}/${total}] ${outcome.row.id} -> ${outcome.actualVerdict}${outcome.aiAttempts > 1 ? ` (attempts=${outcome.aiAttempts})` : ""}\n`
