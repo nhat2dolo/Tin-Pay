@@ -101,11 +101,13 @@ describe("Slice 4B — 74-Case Eval Harness & Branding Metadata", () => {
       card: "summary_large_image",
     });
 
-    const iconPath = path.resolve(process.cwd(), "src", "app", "icon.svg");
+    const iconPath = path.resolve(process.cwd(), "src", "app", "icon.png");
     expect(fs.existsSync(iconPath)).toBe(true);
-    const iconSvg = fs.readFileSync(iconPath, "utf8");
-    expect(iconSvg).toContain('viewBox="0 0 64 64"');
-    expect(iconSvg.toLowerCase()).toContain("#be185d");
+    const iconPng = fs.readFileSync(iconPath);
+    expect(Array.from(iconPng.subarray(0, 4))).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    expect(
+      fs.existsSync(path.resolve(process.cwd(), "public", "brand", "tinpay-mark.png"))
+    ).toBe(true);
 
     const appleIconMod = await import("@/app/apple-icon");
     expect(appleIconMod.size).toEqual({ width: 180, height: 180 });

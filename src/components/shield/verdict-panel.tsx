@@ -375,7 +375,7 @@ export function VerdictPanel({
 
       <div className="space-y-2 text-xs text-slate-600">
         <div className="flex items-center gap-1.5 font-bold text-slate-900">
-          <Cpu className="h-4 w-4 shrink-0 text-pink-700" aria-hidden="true" />
+          <Cpu className="h-4 w-4 shrink-0 text-[#D82D8B]" aria-hidden="true" />
           <span>{t.shield.tierBadgeHeading}</span>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -431,7 +431,7 @@ export function VerdictPanel({
         >
           <Loader2
             className={`h-4 w-4 shrink-0 animate-spin ${
-              streamStatus === "slow_ai" ? "text-amber-700" : "text-pink-700"
+              streamStatus === "slow_ai" ? "text-amber-700" : "text-[#D82D8B]"
             }`}
             aria-hidden="true"
           />
@@ -475,7 +475,7 @@ export function VerdictPanel({
                 ) : (
                   <>
                     <Volume2
-                      className="h-3.5 w-3.5 shrink-0 text-pink-700"
+                      className="h-3.5 w-3.5 shrink-0 text-[#D82D8B]"
                       aria-hidden="true"
                     />
                     <span>{t.shield.speakResultBtn}</span>
@@ -502,7 +502,7 @@ export function VerdictPanel({
           >
             <Sparkles
               className={`h-3.5 w-3.5 shrink-0 ${
-                aiLiftBadge.elevated ? "text-pink-700" : "text-slate-500"
+                aiLiftBadge.elevated ? "text-[#D82D8B]" : "text-slate-500"
               }`}
               aria-hidden="true"
             />
@@ -642,7 +642,7 @@ export function VerdictPanel({
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
         <div className="flex items-center gap-2">
           <HelpCircle
-            className="h-4 w-4 shrink-0 text-pink-700"
+            className="h-4 w-4 shrink-0 text-[#D82D8B]"
             aria-hidden="true"
           />
           <h2 className="text-base font-bold text-slate-900">
@@ -659,7 +659,7 @@ export function VerdictPanel({
                   type="checkbox"
                   checked={Boolean(checkedQuestions[idx])}
                   onChange={() => onToggleQuestion(idx)}
-                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-pink-700"
+                  className="mt-1 h-4 w-4 shrink-0 rounded border-slate-300 text-[#D82D8B]"
                 />
                 <span className="min-w-0 break-words">{question}</span>
               </label>
@@ -697,7 +697,7 @@ export function VerdictPanel({
             type="button"
             onClick={handleEscalate}
             disabled={isEscalating}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#D82D8B] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#A50064] disabled:opacity-60"
           >
             {isEscalating ? (
               <>

@@ -128,7 +128,7 @@ export function InputWorkbench({
       {/* 5 Demo Scenarios */}
       <section aria-labelledby="demo-scenarios-heading" className="space-y-2.5">
         <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-pink-700" aria-hidden="true" />
+          <Sparkles className="h-4 w-4 text-[#D82D8B]" aria-hidden="true" />
           <h2
             id="demo-scenarios-heading"
             className="text-sm font-bold text-slate-900"
@@ -160,7 +160,7 @@ export function InputWorkbench({
                 }}
                 className={`flex flex-col items-start rounded-xl border p-3 text-left transition ${
                   active
-                    ? "border-pink-600 bg-pink-50/70 ring-1 ring-pink-600"
+                    ? "border-[#D82D8B] bg-pink-50/70 ring-1 ring-[#D82D8B]"
                     : "border-slate-200 bg-slate-50/70 hover:border-slate-300 hover:bg-white"
                 }`}
               >
@@ -192,7 +192,7 @@ export function InputWorkbench({
             htmlFor="screenshot-upload"
             className="flex items-center gap-2 text-sm font-semibold text-slate-900"
           >
-            <FileImage className="h-4 w-4 text-pink-700" aria-hidden="true" />
+            <FileImage className="h-4 w-4 text-[#D82D8B]" aria-hidden="true" />
             <span>{t.shield.uploadHeading}</span>
           </label>
           {imageState && (
@@ -280,7 +280,7 @@ export function InputWorkbench({
             value={chatText}
             onChange={(e) => onChatTextChange(e.target.value)}
             placeholder={t.shield.chatTextPlaceholder}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-pink-600 focus:outline-none focus:ring-1 focus:ring-pink-600"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#D82D8B] focus:outline-none focus:ring-1 focus:ring-[#D82D8B]"
           />
         </div>
 
@@ -299,7 +299,7 @@ export function InputWorkbench({
               value={urlsInput}
               onChange={(e) => onUrlsInputChange(e.target.value)}
               placeholder={t.shield.urlPlaceholder}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-pink-600 focus:outline-none focus:ring-1 focus:ring-pink-600"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#D82D8B] focus:outline-none focus:ring-1 focus:ring-[#D82D8B]"
             />
           </div>
 
@@ -318,7 +318,7 @@ export function InputWorkbench({
               value={amountInput}
               onChange={(e) => onAmountInputChange(e.target.value)}
               placeholder={t.shield.amountPlaceholder}
-              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-pink-600 focus:outline-none focus:ring-1 focus:ring-pink-600"
+              className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-[#D82D8B] focus:outline-none focus:ring-1 focus:ring-[#D82D8B]"
             />
           </div>
         </div>
@@ -337,7 +337,7 @@ export function InputWorkbench({
             value={rawQrPayload}
             onChange={(e) => onRawQrPayloadChange(e.target.value)}
             placeholder={t.shield.rawQrPlaceholder}
-            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-pink-600 focus:bg-white focus:outline-none focus:ring-1 focus:ring-pink-600"
+            className="mt-1.5 w-full rounded-xl border border-slate-300 bg-slate-50 px-3.5 py-2 font-mono text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#D82D8B] focus:bg-white focus:outline-none focus:ring-1 focus:ring-[#D82D8B]"
           />
         </div>
       </div>
@@ -356,7 +356,7 @@ export function InputWorkbench({
           type="button"
           onClick={onScan}
           disabled={isScanning || isPreparingImage}
-          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-pink-700 px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:bg-pink-800 disabled:cursor-not-allowed disabled:opacity-60"
+          className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#A50064] to-[#D82D8B] px-5 py-3 text-sm font-bold text-white shadow-xs transition hover:from-[#8C0055] hover:to-[#C02078] disabled:cursor-not-allowed disabled:opacity-60"
         >
           {isScanning ? (
             <>

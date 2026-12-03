@@ -31,6 +31,13 @@
 - Khi cả 2 model Gemini lỗi, tín hiệu ngữ nghĩa mất tác dụng (`HARD-03`).
 - `hard-40` không còn mù tuyệt đối ở `v2`; ảnh chưa đo lại với prompt `v2`.
 
+## Brand/UI Polish (`2026-12-03`, sau `v2`, commit local chưa push)
+- Logo TinPay 2 thẻ nghiêng (PNG trong suốt `public/brand/tinpay-mark.png` 256×256, favicon `src/app/icon.png` 64×64) tách từ ảnh JPG do đội cung cấp bằng `System.Drawing` inline (không để lại script); xóa `src/app/icon.svg`; `apple-icon` / `opengraph-image` / `twitter-image` vẽ lại bằng SVG 2 thẻ, màu `#A50064 → #D82D8B → #FF6B7A`.
+- Gỡ pill nội bộ (`heroBadge`, `sliceTag`, `workspace.badge`, `SANDBOX`), banner Sandbox, nút mở workspace ở hero; chữ VI/EN sang chuẩn thành phẩm; nút chính + tab đang chọn chuyển sang hồng MoMo, nền `#fff8fb`.
+- `docs/PARTNER_API.md` đổi `wrong-key` → `<INVALID_TEST_KEY>`; `.gitleaksignore` chứa 1 fingerprint false-positive lịch sử.
+- Gates: lint `0`, tsc `0`, test `12` files `181/181`, build PASS, gitleaks `0` leaks.
+- Cần user xác nhận nguồn gốc ảnh logo (nếu do công cụ AI tạo, bổ sung tên công cụ vào `README.md` mục 3).
+
 ## Wave 4 Checklist (trước `18:00`)
 - [ ] User duyệt → `git push origin main` → Vercel deploy xanh → đóng băng code.
 - [ ] Seed 3 ca leo thang live để Entity Graph hiện `CAMPAIGN-1` + `Brief AI`.

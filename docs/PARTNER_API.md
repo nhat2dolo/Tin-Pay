@@ -107,7 +107,7 @@ Kết quả kỳ vọng: `"verdict": "ALLOW"`, `"walletProvider": "momo"`, `viet
 
 ```powershell
 curl.exe -s -i -X POST https://tin-pay.vercel.app/api/v1/check `
-  -H "x-api-key: wrong-key" -H "content-type: application/json" `
+  -H "x-api-key: <INVALID_TEST_KEY>" -H "content-type: application/json" `
   --data-binary "@body.json"
 # HTTP/1.1 401 ... {"error":"UNAUTHORIZED"}
 ```

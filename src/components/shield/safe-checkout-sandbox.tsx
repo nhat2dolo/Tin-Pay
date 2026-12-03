@@ -110,21 +110,16 @@ export function SafeCheckoutSandbox({
       aria-labelledby="safe-checkout-heading"
       className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 print:break-inside-avoid"
     >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h2
-            id="safe-checkout-heading"
-            className="text-base font-bold text-slate-900"
-          >
-            {t.shield.checkoutHeading}
-          </h2>
-          <p className="mt-0.5 text-xs text-slate-600">
-            {t.shield.checkoutSubheading}
-          </p>
-        </div>
-        <span className="rounded-md bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700">
-          SANDBOX
-        </span>
+      <div className="min-w-0">
+        <h2
+          id="safe-checkout-heading"
+          className="break-words text-base font-bold text-slate-900"
+        >
+          {t.shield.checkoutHeading}
+        </h2>
+        <p className="mt-0.5 break-words text-xs text-slate-600">
+          {t.shield.checkoutSubheading}
+        </p>
       </div>
 
       <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
@@ -306,7 +301,7 @@ export function SafeCheckoutSandbox({
                 ? "cursor-not-allowed bg-rose-100 text-rose-800"
                 : result.verdict === "ALLOW"
                   ? "bg-emerald-700 text-white hover:bg-emerald-800"
-                  : "bg-slate-900 text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
+                  : "bg-[#D82D8B] text-white hover:bg-[#A50064] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500"
             }`}
           >
             {result.verdict === "BLOCK" ? (

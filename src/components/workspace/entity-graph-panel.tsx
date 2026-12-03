@@ -256,7 +256,7 @@ export function EntityGraphPanel({
                         name: `Block ${campaign.id} pivot ${campaign.pivotIoc.entityDisplay}`,
                       })
                     }
-                    className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-800"
+                    className="inline-flex items-center gap-1 rounded-md bg-[#D82D8B] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#A50064]"
                   >
                     <Play className="h-3 w-3" aria-hidden="true" />
                     <span>{t.workspace.graphCampaignBacktestBtn}</span>
@@ -359,7 +359,7 @@ export function EntityGraphPanel({
                     onSelectCaseForBacktest(selectedGraphNode.data.caseId);
                   }
                 }}
-                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white transition hover:bg-slate-800"
+                className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#D82D8B] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#A50064]"
               >
                 <Play className="h-3 w-3" aria-hidden="true" />
                 <span>{t.workspace.graphInspectorProposeBtn}</span>

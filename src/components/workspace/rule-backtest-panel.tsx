@@ -335,7 +335,7 @@ export function RuleBacktestPanel({
                     className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${
                       isCleanSourceCase
                         ? "bg-amber-700 hover:bg-amber-800"
-                        : "bg-emerald-700 hover:bg-emerald-800"
+                        : "bg-gradient-to-r from-[#A50064] to-[#D82D8B] shadow-xs hover:from-[#8C0055] hover:to-[#C02078]"
                     }`}
                   >
                     {isApproving ? (
@@ -493,7 +493,7 @@ export function CustomRuleSimulatorCard({
         type="button"
         disabled={isRunningBacktest || !customPatternValue.trim()}
         onClick={onRunCustomBacktest}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50"
+        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#A50064] disabled:opacity-50"
       >
         <Play className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{t.workspace.backtestRunCustomBtn}</span>
@@ -603,7 +603,7 @@ export function RulesLifecycleCard({
                 onClick={() => setStatusFilter(opt.key)}
                 className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
                   active
-                    ? "border-slate-900 bg-slate-900 text-white"
+                    ? "border-[#D82D8B] bg-[#D82D8B] text-white"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                 }`}
               >
@@ -699,7 +699,7 @@ export function RulesLifecycleCard({
                             type="button"
                             disabled={isApproving || fprHigh}
                             onClick={() => onApproveExistingRule(rule, false)}
-                            className="inline-flex items-center gap-1 rounded-md bg-emerald-700 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+                            className="inline-flex items-center gap-1 rounded-md bg-[#D82D8B] px-2 py-1 text-[11px] font-bold text-white hover:bg-[#A50064] disabled:opacity-50"
                           >
                             <CheckCircle2
                               className="h-3 w-3"

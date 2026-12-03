@@ -1,6 +1,6 @@
 import OpenGraphImage from "./opengraph-image";
 
-export const alt = "Tin Pay - Pre-Payment Scam Shield & Fintech Fraud Ops";
+export const alt = "TinPay - Pre-Payment Scam Shield & Fintech Fraud Ops";
 
 export const size = {
   width: 1200,

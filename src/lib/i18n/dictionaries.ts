@@ -17,11 +17,8 @@ export interface Dictionary {
     easyReadTitle: string;
   };
   home: {
-    badge: string;
     title: string;
     subtitle: string;
-    skeletonNoticeTitle: string;
-    skeletonNoticeBody: string;
     blindSpotsHeading: string;
     blindSpots: {
       zeroDayTitle: string;
@@ -45,16 +42,10 @@ export interface Dictionary {
       blockLabel: string;
       blockDesc: string;
     };
-    actions: {
-      openWorkspace: string;
-      checkHealth: string;
-    };
   };
   shield: {
-    heroBadge: string;
     heroTitle: string;
     heroSubtitle: string;
-    sandboxBanner: string;
     demoHeading: string;
     demoHint: string;
     uploadHeading: string;
@@ -195,22 +186,8 @@ export interface Dictionary {
     checkoutConfirmedBody: string;
   };
   workspace: {
-    badge: string;
     title: string;
     subtitle: string;
-    skeletonNoticeTitle: string;
-    skeletonNoticeBody: string;
-    modulesHeading: string;
-    modules: {
-      queueTitle: string;
-      queueBody: string;
-      graphTitle: string;
-      graphBody: string;
-      backtestTitle: string;
-      backtestBody: string;
-    };
-    loopTitle: string;
-    loopBody: string;
     backToShield: string;
     loadingSession: string;
     signInTitle: string;
@@ -381,10 +358,6 @@ export interface Dictionary {
       rateLimited: string;
     };
   };
-  status: {
-    sliceTag: string;
-    notImplemented: string;
-  };
 }
 
 export const DICTIONARIES: Record<Locale, Dictionary> = {
@@ -395,22 +368,18 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Hệ thống bảo vệ tiền-giao-dịch nhận diện ngữ cảnh lừa đảo ngoài ứng dụng và bàn làm việc Fraud Ops cho đội ngũ Fintech.",
     },
     nav: {
-      brand: "Tin Pay",
-      tagline: "Lá chắn tiền-giao-dịch & Fraud Ops",
-      surface1: "Surface 1: Lá chắn người dùng",
-      surface2: "Surface 2: Bàn làm việc Ops",
+      brand: "TinPay",
+      tagline: "Lá chắn Tiền-Giao-Dịch & Chống Gian Lận AI",
+      surface1: "Lá chắn Thanh toán",
+      surface2: "Trung tâm Fraud Ops",
       localeLabel: "Chuyển ngôn ngữ",
       easyReadLabel: "Dễ đọc",
       easyReadTitle: "Bật hoặc tắt chế độ chữ lớn, nút bấm rộng dễ nhìn",
     },
     home: {
-      badge: "Surface 1 · Trợ lý tiền-giao-dịch",
       title: "Kiểm tra ngữ cảnh & mã VietQR trước khi bấm chuyển tiền",
       subtitle:
         "Tin Pay bổ trợ lớp phòng thủ danh sách đen (SIMO) bằng cách giải mã kỹ thuật VietQR EMVCo, phân tích URL không SSRF và nhận diện kịch bản thao túng tâm lý ngoài ứng dụng.",
-      skeletonNoticeTitle: "Trạng thái hiện tại: Slice 2 Pre-Payment Shield",
-      skeletonNoticeBody:
-        "Client đọc QR nguyên bản bằng zxing-wasm trước khi nén < 600KB, Tầng 1 Deterministic (< 50ms) và Tầng 2 Gemini Circuit Breaker HTTP 200 đã hoạt động.",
       blindSpotsHeading: "2 điểm mù của cảnh báo truyền thống",
       blindSpots: {
         zeroDayTitle: "1. Tài khoản rác Zero-Day Mule",
@@ -440,19 +409,12 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         blockDesc:
           "Khớp rule lừa đảo đang hiệu lực hoặc dấu hiệu chiếm đoạt rõ ràng.",
       },
-      actions: {
-        openWorkspace: "Mở Surface 2 (/workspace)",
-        checkHealth: "Kiểm tra /api/health",
-      },
     },
     shield: {
-      heroBadge: "Surface 1 · Lá chắn tiền-giao-dịch",
-      heroTitle: "Kiểm tra ảnh chụp, link & mã VietQR trước khi chuyển tiền",
+      heroTitle: "Kiểm tra an toàn trước khi chuyển tiền",
       heroSubtitle:
-        "Tự động giải mã VietQR trên ảnh gốc, phát hiện giả danh Công an/Shipper/CTV và dựng màn hình tạm dừng an toàn nếu có dấu hiệu thao túng.",
-      sandboxBanner:
-        "Môi trường Demo Sandbox — Mọi thao tác trên màn hình này chỉ mô phỏng kiểm tra an toàn, tuyệt đối không thực hiện giao dịch chuyển tiền thật.",
-      demoHeading: "5 kịch bản Demo VN 1-Click",
+        "Dán tin nhắn, tải ảnh chụp hoặc mã VietQR để TinPay phát hiện giả danh, link độc và lệch số tiền trước khi bạn bấm chuyển.",
+      demoHeading: "Tình huống kiểm tra nhanh",
       demoHint: "Bấm chọn 1 tình huống thực tế để nạp nhanh dữ liệu kiểm tra:",
       uploadHeading: "Tải ảnh chụp Zalo / SMS / Bill / VietQR",
       uploadPrompt: "Chọn ảnh chụp màn hình (JPEG, PNG, WebP)",
@@ -496,7 +458,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       verdictEmptyTitle: "Chưa có kết quả phân tích",
       verdictEmptyBody:
-        "Hãy chọn 1 trong 5 kịch bản Demo phía bên trái hoặc dán tin nhắn/ảnh chụp VietQR rồi bấm \"Kiểm tra an toàn ngay\".",
+        "Hãy chọn 1 tình huống kiểm tra nhanh bên trái hoặc dán tin nhắn/ảnh chụp VietQR rồi bấm \"Kiểm tra an toàn ngay\".",
       verdictLabels: {
         ALLOW: "AN TOÀN · Cho phép chuyển mô phỏng",
         WARN: "THẬN TRỌNG · Cần kiểm tra lại",
@@ -576,7 +538,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       latencyLabel: "Độ trễ",
       persistedOk: "Đã lưu hồ sơ ẩn danh PII",
       persistedSkipped: "Chế độ stateless (chưa lưu DB)",
-      escalateButton: "Báo cáo ca nghi ngờ lên Fraud Ops (/workspace)",
+      escalateButton: "Báo cáo ca nghi ngờ lên Fraud Ops",
       escalatingButton: "Đang gửi hồ sơ...",
       escalatedDone: "Đã chuyển ca lên hàng đợi Fraud Ops (status: escalated)",
       escalateUnavailable:
@@ -584,9 +546,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       escalateResolved: "Ca này đã được chuyên viên Fraud Ops đóng xử lý.",
       downloadDossier: "Tải Forensic Dossier (.json)",
       printDossier: "In / Lưu PDF hồ sơ",
-      checkoutHeading: "Safe Checkout Sandbox · Giả lập chuyển khoản VietQR",
+      checkoutHeading: "Xác nhận Chuyển khoản An toàn (VietQR)",
       checkoutSubheading:
-        "Can thiệp trực tiếp tại bước cuối trước khi người dùng nhập PIN chuyển tiền.",
+        "Mô phỏng đối chiếu trước khi chuyển — không thực hiện giao dịch thật.",
       checkoutRecipientLabel: "Tài khoản nhận giải mã từ VietQR",
       checkoutUnknownRecipient: "Chưa có dữ liệu VietQR hợp lệ",
       checkoutBankLabel: "Ngân hàng nhận",
@@ -603,53 +565,34 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       checkoutQrAmountLabel: "Số tiền gài trong mã QR (Tag 54)",
       checkoutMismatchAlert:
         "CẢNH BÁO LỆCH TIỀN: Số tiền gài sẵn trong mã VietQR khác với số tiền bạn nhập ở màn hình thanh toán!",
-      checkoutAllowButton: "Xác nhận chuyển thử (Sandbox)",
+      checkoutAllowButton: "Xác nhận giao dịch an toàn",
       checkoutWarnCheckbox:
         "Tôi đã gọi trực tiếp hoặc kiểm tra độc lập thông tin người nhận.",
-      checkoutWarnButton: "Tiếp tục chuyển thử sau khi đã kiểm tra",
+      checkoutWarnButton: "Tiếp tục sau khi đã kiểm tra người nhận",
       checkoutCoolingBanner:
         "Đang kích hoạt Tạm dừng an toàn 60 giây để tránh quyết định vội vàng dưới áp lực tâm lý.",
       checkoutCoolingQuestionsHint:
         "Cần hết thời gian chờ và đánh dấu đủ 3 câu hỏi xác minh ngược bên trên.",
-      checkoutCoolingButton: "Xác nhận chuyển thử (đã hết 60s & xác minh)",
+      checkoutCoolingButton: "Xác nhận sau 60 giây & đủ 3 câu xác minh",
       checkoutBlockBanner:
         "Nút chuyển tiền đã bị KHÓA CỨNG. Hãy dừng giao dịch và gọi ngay hotline chính thức của ngân hàng hoặc người thân.",
       checkoutBlockButton: "Đã khóa chuyển tiền vì rủi ro cao",
-      checkoutConfirmedTitle: "Đã hoàn tất xác nhận mô phỏng (Sandbox)",
+      checkoutConfirmedTitle: "Giao dịch đã vượt qua kiểm tra an toàn",
       checkoutConfirmedBody:
         "Đây chỉ là trạng thái mô phỏng giao diện an toàn — không có giao dịch tiền thật nào được thực hiện.",
     },
     workspace: {
-      badge: "Surface 2 · Fintech Fraud Ops Workspace",
-      title: "Hàng đợi ca Zero-Day, Entity Graph & Historical Backtest",
+      title: "Trung tâm Điều hành Chống Gian lận",
       subtitle:
-        "Không gian vận hành giúp chuyên viên chống gian lận quan sát ca mới (đã ẩn danh PII), kiểm chứng tỷ lệ chặn nhầm trước khi duyệt luật chặn tức thì sang Surface 1.",
-      skeletonNoticeTitle: "Trạng thái hiện tại: Slice 3 Fraud Ops Live",
-      skeletonNoticeBody:
-        "Hàng đợi ca ẩn danh PII, biểu đồ @xyflow/react và động cơ Historical Backtest đã kết nối trực tiếp PostgreSQL (Zero RAM Cache).",
-      modulesHeading: "3 phân khu nghiệp vụ trên bàn làm việc Ops",
-      modules: {
-        queueTitle: "1. Hàng đợi Zero-Day (Ẩn danh PII)",
-        queueBody:
-          "Cập nhật qua polling có kiểm tra document.visibilityState để bảo vệ ngân sách Neon Free Tier; tự động che STK, SĐT và CCCD.",
-        graphTitle: "2. Fraud Entity Graph (@xyflow/react)",
-        graphBody:
-          "Liên kết các ca nghi ngờ theo BIN ngân hàng, STK đã mask, tên miền và kịch bản thao túng để phát hiện chiến dịch mới.",
-        backtestTitle: "3. Đề xuất Rule + Historical Backtest",
-        backtestBody:
-          "AI đề xuất rule chặn mới và chạy mô phỏng trên tập giao dịch lịch sử, báo rõ số ca bắt thêm và tỷ lệ False Positive trước khi Approve.",
-      },
-      loopTitle: "Vòng lặp đồng bộ Zero Server-RAM Cache",
-      loopBody:
-        "Mọi rule được bấm Approve sẽ ghi thẳng vào PostgreSQL. Surface 1 truy vấn trực tiếp Neon HTTP trong mỗi lượt quét nên quy tắc mới có hiệu lực chặn ngay lập tức.",
-      backToShield: "Quay lại Surface 1 (/)",
+        "Không gian vận hành giúp chuyên viên chống gian lận quan sát ca mới (đã ẩn danh PII), kiểm chứng tỷ lệ chặn nhầm trước khi duyệt luật chặn tức thì trên Lá chắn Thanh toán.",
+      backToShield: "Về Lá chắn Thanh toán",
       loadingSession: "Đang kiểm tra phiên Ops...",
       signInTitle: "Yêu cầu xác thực phiên Chuyên viên Fraud Ops",
       signInBody:
-        "Phiên Demo dùng cookie HttpOnly ký HMAC-SHA256 nhằm bảo vệ danh sách luật chặn và hạn chế truy vấn thừa lên Neon Postgres.",
+        "Phiên đăng nhập dùng cookie HttpOnly ký HMAC-SHA256 nhằm bảo vệ danh sách luật chặn và hạn chế truy vấn thừa lên Neon Postgres.",
       signInPasscodeLabel: "Mã truy cập Fraud Ops (Passcode)",
       signInPasscodePlaceholder: "Nhập mã truy cập Ops...",
-      signInButton: "Đăng nhập Chuyên viên Demo (1-Click)",
+      signInButton: "Đăng nhập Chuyên viên Fraud Ops",
       signInButtonWithPasscode: "Xác thực & Vào Fraud Ops",
       signingInButton: "Đang tạo phiên HMAC...",
       signOutButton: "Đăng xuất",
@@ -670,8 +613,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Bấm nạp nhanh 65 giao dịch đã ẩn danh PII (50 sạch + 15 lừa đảo 5 kịch bản VN) và 3 rule mẫu để đo tỷ lệ chặn nhầm trước khi Approve.",
       approveSuccessTitle: "Đã kích hoạt Rule LIVE trên PostgreSQL",
       approveSuccessBody:
-        "Quy tắc vừa duyệt đã có hiệu lực chặn tức thì (< 50ms) ở Tầng 1 của Surface 1 (Zero RAM Cache).",
-      jumpToSurface1Button: "Chuyển ngay về Surface 1 (/) kiểm chứng chặn",
+        "Quy tắc vừa duyệt đã có hiệu lực chặn tức thì (< 50ms) ở Tầng 1 của Lá chắn Thanh toán (Zero RAM Cache).",
+      jumpToSurface1Button: "Mở Lá chắn Thanh toán để kiểm tra ngay",
       statEscalated: "Ca Escalated",
       statOpen: "Ca Open",
       statHubIocs: "Hub IOC (>= 2 ca)",
@@ -697,7 +640,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       queueActionBacktestShort: "Backtest",
       queueActionResolveShort: "Đóng ca",
       queueEmpty:
-        "Chưa có ca nào trong bộ lọc này. Hãy quét thử và bấm Escalate từ Surface 1 (/).",
+        "Chưa có ca nào trong bộ lọc này. Hãy quét thử và báo cáo ca nghi ngờ từ Lá chắn Thanh toán.",
       queueProposeButton: "Đề xuất Rule & Backtest",
       queueResolveButton: "Đánh dấu Resolved",
       queueResolvedBadge: "Đã đóng",
@@ -707,7 +650,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         escalated: "ESCALATED",
         resolved: "RESOLVED",
       },
-      graphTitle: "Fraud Entity Graph (@xyflow/react)",
+      graphTitle: "Bản đồ Mạng lưới Gian lận",
       graphSubtitle:
         "Liên kết Case <-> IOC đã ẩn danh PII. Các nút Hub định danh cao (STK/SĐT/Domain) nối từ 2 ca trở lên được tách thành cụm chiến dịch.",
       graphHubBadge: "HUB",
@@ -716,7 +659,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphCampaignAvgScoreLabel: "TB Risk",
       graphCampaignPivotLabel: "Nút trung tâm",
       graphCampaignBacktestBtn: "Backtest nút trung tâm",
-      graphEmpty: "Chưa có nút đồ thị nào. Hãy nạp ca từ Surface 1 để xem mạng lưới IOC.",
+      graphEmpty: "Chưa có nút đồ thị nào. Hãy quét ca trên Lá chắn Thanh toán để xem mạng lưới IOC.",
       graphInspectorHeading: "Inspector nút đang chọn",
       graphInspectorEmpty: "Nhấp vào 1 nút Case hoặc IOC trên đồ thị để xem chi tiết.",
       graphInspectorCaseTitle: "Chi tiết Scan Case (PII-Masked)",
@@ -755,7 +698,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "CẢNH BÁO CHẶN NHẦM: Rule này đang chặn giao dịch sạch trong tập lịch sử. Bạn phải xác nhận rõ trước khi đẩy Live.",
       backtestConfirmHighFprLabel:
         "Tôi đã xem danh sách giao dịch sạch bị ảnh hưởng và xác nhận vẫn muốn Approve rule này dù có chặn nhầm.",
-      backtestApproveButton: "Approve & Đẩy Live sang Surface 1",
+      backtestApproveButton: "Duyệt & Kích hoạt Chặn Live",
       backtestApprovingButton: "Đang xác thực & lưu...",
       backtestAdvisoryAi: "Nhận xét Gemini Flash-Lite",
       backtestAdvisoryDet: "Đánh giá Deterministic",
@@ -831,34 +774,26 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         rateLimited: "Thao tác quá nhanh. Vui lòng chờ vài giây rồi thử lại.",
       },
     },
-    status: {
-      sliceTag: "DUAL-SURFACE · LIVE DEMO",
-      notImplemented: "Đã kích hoạt ở Slice 3",
-    },
   },
   en: {
     meta: {
       title: "Tin Pay — Context-Aware Pre-Payment Shield & Fraud Ops",
       description:
-        "Dual-surface pre-payment scam detection for off-app social engineering context and fintech fraud operations.",
+        "Pre-payment scam detection for off-app social engineering context and fintech fraud operations.",
     },
     nav: {
-      brand: "Tin Pay",
-      tagline: "Pre-Payment Shield & Fraud Ops",
-      surface1: "Surface 1: User Shield",
-      surface2: "Surface 2: Ops Workspace",
+      brand: "TinPay",
+      tagline: "AI Pre-Payment Shield & Fraud Protection",
+      surface1: "Payment Shield",
+      surface2: "Fraud Ops Center",
       localeLabel: "Switch language",
       easyReadLabel: "Easy Read",
       easyReadTitle: "Toggle larger text and touch-friendly buttons",
     },
     home: {
-      badge: "Surface 1 · Pre-Payment Context Shield",
       title: "Inspect chat context and VietQR payloads before confirming transfer",
       subtitle:
         "Tin Pay complements traditional blacklist systems (SIMO) by deterministically verifying VietQR EMVCo structures, scanning URLs with Zero-SSRF, and flagging off-app social engineering.",
-      skeletonNoticeTitle: "Current Status: Slice 2 Pre-Payment Shield",
-      skeletonNoticeBody:
-        "Client-side self-hosted zxing-wasm QR decoding before < 600KB compression, Tier 1 Deterministic (< 50ms), and Tier 2 Gemini Circuit Breaker (HTTP 200) are live.",
       blindSpotsHeading: "2 blind spots in legacy blacklist alerts",
       blindSpots: {
         zeroDayTitle: "1. Zero-Day Mule Accounts",
@@ -888,19 +823,12 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         blockDesc:
           "Matches an active fraud rule or high-confidence scam payload.",
       },
-      actions: {
-        openWorkspace: "Open Surface 2 (/workspace)",
-        checkHealth: "Inspect /api/health",
-      },
     },
     shield: {
-      heroBadge: "Surface 1 · Pre-Payment Shield",
-      heroTitle: "Inspect screenshots, links & VietQR before confirming transfer",
+      heroTitle: "Pre-Payment Scam & VietQR Safety Check",
       heroSubtitle:
-        "Decodes original VietQR payloads locally, spots fake police/shipper/task narratives, and enforces a Safe Checkout Sandbox before money leaves your account.",
-      sandboxBanner:
-        "Demo Sandbox Notice — Actions on this screen simulate pre-payment protection only; no real bank or e-wallet transfer is executed.",
-      demoHeading: "5 One-Click VN Demo Scenarios",
+        "Paste a chat, upload a screenshot or VietQR, and TinPay flags impersonation, malicious links and amount mismatches before you send money.",
+      demoHeading: "Quick Test Scenarios",
       demoHint: "Pick a realistic scenario to auto-fill and test immediately:",
       uploadHeading: "Upload Chat / Receipt / VietQR Screenshot",
       uploadPrompt: "Choose screenshot (JPEG, PNG, WebP)",
@@ -944,7 +872,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       },
       verdictEmptyTitle: "Ready for pre-payment inspection",
       verdictEmptyBody:
-        "Choose one of the 5 VN demo scenarios on the left or provide your own chat/QR evidence, then click \"Run Safety Check\".",
+        "Pick a quick test scenario on the left or provide your own chat/QR evidence, then click \"Run Safety Check\".",
       verdictLabels: {
         ALLOW: "ALLOW · Safe to Simulate Transfer",
         WARN: "WARN · Verify Recipient First",
@@ -1024,7 +952,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       latencyLabel: "Latency",
       persistedOk: "Saved PII-masked case",
       persistedSkipped: "Stateless mode (DB unconfigured)",
-      escalateButton: "Escalate Case to Fraud Ops (/workspace)",
+      escalateButton: "Escalate Case to Fraud Ops",
       escalatingButton: "Escalating...",
       escalatedDone: "Case escalated to Fraud Ops queue (status: escalated)",
       escalateUnavailable:
@@ -1032,9 +960,9 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       escalateResolved: "This case has already been resolved by Fraud Ops.",
       downloadDossier: "Download Forensic Dossier (.json)",
       printDossier: "Print / Save PDF",
-      checkoutHeading: "Safe Checkout Sandbox · VietQR Transfer Simulator",
+      checkoutHeading: "Safe Transfer Verification (VietQR)",
       checkoutSubheading:
-        "Intervenes right before transfer confirmation inside the payment flow.",
+        "Final pre-transfer check (simulation only — no real money is moved).",
       checkoutRecipientLabel: "Decoded VietQR Recipient",
       checkoutUnknownRecipient: "No valid VietQR recipient decoded",
       checkoutBankLabel: "Recipient bank",
@@ -1051,53 +979,34 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       checkoutQrAmountLabel: "Embedded QR Amount (Tag 54)",
       checkoutMismatchAlert:
         "AMOUNT MISMATCH: The amount embedded in VietQR differs from your checkout amount!",
-      checkoutAllowButton: "Confirm Simulated Transfer",
+      checkoutAllowButton: "Confirm Safe Transfer",
       checkoutWarnCheckbox:
         "I have independently verified the recipient outside the chat.",
-      checkoutWarnButton: "Proceed With Simulated Transfer",
+      checkoutWarnButton: "Continue After Verifying Recipient",
       checkoutCoolingBanner:
         "60-second Cooling-Off active to interrupt urgency pressure.",
       checkoutCoolingQuestionsHint:
         "Wait for the countdown and check all 3 reverse-verification questions above.",
-      checkoutCoolingButton: "Confirm Simulated Transfer (Verified)",
+      checkoutCoolingButton: "Confirm After 60s & Verification",
       checkoutBlockBanner:
         "Transfer button is HARD-LOCKED. Stop immediately and call your bank's official hotline.",
       checkoutBlockButton: "Transfer Blocked Due to High Scam Risk",
-      checkoutConfirmedTitle: "Simulated Transfer Confirmed (Sandbox)",
+      checkoutConfirmedTitle: "Transfer Passed Safety Verification",
       checkoutConfirmedBody:
-        "This is a UI sandbox confirmation only — zero real money was transferred.",
+        "This is a simulated confirmation only — no real money was transferred.",
     },
     workspace: {
-      badge: "Surface 2 · Fintech Fraud Ops Workspace",
-      title: "Zero-Day Case Queue, Entity Graph & Historical Backtest",
+      title: "Fraud Operations Command Center",
       subtitle:
-        "Operational workspace enabling fraud analysts to inspect PII-masked cases, measure false-positive impact on historical transactions, and push live blocking rules to Surface 1.",
-      skeletonNoticeTitle: "Current Status: Slice 3 Fraud Ops Live",
-      skeletonNoticeBody:
-        "The PII-masked case queue, @xyflow/react entity graph, and Historical Backtest engine are live on PostgreSQL with Zero Server-RAM Cache.",
-      modulesHeading: "3 core Fraud Ops workspace modules",
-      modules: {
-        queueTitle: "1. Zero-Day Case Queue (PII-Masked)",
-        queueBody:
-          "Uses visibility-aware polling (document.visibilityState) to protect Neon Free Tier compute while masking bank accounts, phones, and national IDs.",
-        graphTitle: "2. Fraud Entity Graph (@xyflow/react)",
-        graphBody:
-          "Connects emerging reports sharing bank BINs, masked accounts, domains, and scam narratives to uncover coordinated campaigns.",
-        backtestTitle: "3. Rule Proposal + Historical Backtest",
-        backtestBody:
-          "Proposes candidate rules and replays historical transactions to report added fraud catches and false-positive rate before human approval.",
-      },
-      loopTitle: "Zero Server-RAM Cache Synchronization Loop",
-      loopBody:
-        "Approved rules persist straight to PostgreSQL. Every Surface 1 scan queries active rules directly over Neon HTTP so new blocks take effect immediately across instances.",
-      backToShield: "Back to Surface 1 (/)",
+        "Operational workspace enabling fraud analysts to inspect PII-masked cases, measure false-positive impact on historical transactions, and push live blocking rules to the Payment Shield.",
+      backToShield: "Back to Payment Shield",
       loadingSession: "Checking Ops session...",
       signInTitle: "Fraud Ops Analyst Session Required",
       signInBody:
-        "Demo sign-in issues an HMAC-SHA256 HttpOnly cookie to protect active rule disclosures and shield Neon Postgres from unauthenticated bots.",
+        "Sign-in issues an HMAC-SHA256 HttpOnly cookie to protect active rule disclosures and shield Neon Postgres from unauthenticated bots.",
       signInPasscodeLabel: "Fraud Ops Access Code (Passcode)",
       signInPasscodePlaceholder: "Enter Ops passcode...",
-      signInButton: "Sign In Demo Analyst (1-Click)",
+      signInButton: "Sign In as Fraud Ops Analyst",
       signInButtonWithPasscode: "Verify & Enter Fraud Ops",
       signingInButton: "Signing HMAC session...",
       signOutButton: "Sign out",
@@ -1118,8 +1027,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "Click once to load 65 anonymized historical transactions (50 clean + 15 scams across 5 VN categories) and 3 sample rules to measure FPR safely.",
       approveSuccessTitle: "Fraud Rule Activated LIVE in PostgreSQL",
       approveSuccessBody:
-        "Your newly approved rule is active immediately across all Surface 1 scans (< 50ms Tier 1 enforcement, Zero RAM Cache).",
-      jumpToSurface1Button: "Open Surface 1 (/) to Verify Live Block",
+        "Your newly approved rule is active immediately across all Payment Shield scans (< 50ms Tier 1 enforcement, Zero RAM Cache).",
+      jumpToSurface1Button: "Verify Live Block on Payment Shield",
       statEscalated: "Escalated Cases",
       statOpen: "Open Cases",
       statHubIocs: "Hub IOCs (degree >= 2)",
@@ -1145,7 +1054,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       queueActionBacktestShort: "Backtest",
       queueActionResolveShort: "Resolve",
       queueEmpty:
-        "No cases match this filter yet. Run a scan and escalate a suspicious case from Surface 1 (/).",
+        "No cases match this filter yet. Run a scan and escalate a suspicious case from the Payment Shield.",
       queueProposeButton: "Propose Rule & Backtest",
       queueResolveButton: "Mark Resolved",
       queueResolvedBadge: "Resolved",
@@ -1155,7 +1064,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         escalated: "ESCALATED",
         resolved: "RESOLVED",
       },
-      graphTitle: "Fraud Entity Graph (@xyflow/react)",
+      graphTitle: "Fraud Entity Network",
       graphSubtitle:
         "Links PII-masked cases and IOCs. High-precision Hubs (Bank Account / Phone / Domain) bridging >= 2 risky reports form Fraud Campaigns.",
       graphHubBadge: "HUB",
@@ -1203,7 +1112,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         "FALSE POSITIVE WARNING: This rule hits clean historical transactions. Explicit confirmation is required before approving.",
       backtestConfirmHighFprLabel:
         "I reviewed the impacted clean transactions and explicitly confirm approving a rule that causes false positives.",
-      backtestApproveButton: "Approve & Push Live to Surface 1",
+      backtestApproveButton: "Approve & Activate Live Block",
       backtestApprovingButton: "Validating & saving...",
       backtestAdvisoryAi: "Gemini Flash-Lite Commentary",
       backtestAdvisoryDet: "Deterministic Evaluation",
@@ -1279,10 +1188,6 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         shortKeyword: "qr_purpose_keyword and domain_keyword must be at least 4 characters long.",
         rateLimited: "Rate limit exceeded. Please wait a few seconds before retrying.",
       },
-    },
-    status: {
-      sliceTag: "DUAL-SURFACE · LIVE DEMO",
-      notImplemented: "Live in Slice 3",
     },
   },
 };

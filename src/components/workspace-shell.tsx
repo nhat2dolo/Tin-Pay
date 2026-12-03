@@ -608,16 +608,7 @@ export function WorkspaceShell() {
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           {/* Left: Title + Subtitle + Session & Sync Status */}
           <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center rounded-md bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">
-                {t.workspace.badge}
-              </span>
-              <span className="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-semibold text-slate-700">
-                {t.status.sliceTag}
-              </span>
-            </div>
-
-            <h1 className="mt-2 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+            <h1 className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               {t.workspace.title}
             </h1>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600 sm:text-sm">
@@ -887,7 +878,7 @@ export function WorkspaceShell() {
             <button
               type="submit"
               disabled={isSigningIn}
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-slate-800 disabled:opacity-60"
+              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#A50064] to-[#D82D8B] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:from-[#8C0055] hover:to-[#C02078] disabled:opacity-60"
             >
               {isSigningIn ? (
                 <>
@@ -919,7 +910,7 @@ export function WorkspaceShell() {
                 type="button"
                 disabled={isSeeding}
                 onClick={handleSeed}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#A50064] disabled:opacity-50"
               >
                 {isSeeding ? (
                   <Loader2
@@ -973,8 +964,8 @@ export function WorkspaceShell() {
                       onClick={() => setLeftOpsTab("cases")}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                         leftOpsTab === "cases"
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          ? "bg-[#D82D8B] text-white shadow-xs"
+                          : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
                       }`}
                     >
                       <span>{t.workspace.opsTabCases}</span>
@@ -990,8 +981,8 @@ export function WorkspaceShell() {
                       onClick={() => setLeftOpsTab("rules")}
                       className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                         leftOpsTab === "rules"
-                          ? "bg-slate-900 text-white"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                          ? "bg-[#D82D8B] text-white shadow-xs"
+                          : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
                       }`}
                     >
                       <span>{t.workspace.opsTabRules}</span>
@@ -1040,8 +1031,8 @@ export function WorkspaceShell() {
                         onClick={() => setRightBacktestTab("results")}
                         className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                           rightBacktestTab === "results"
-                            ? "bg-slate-900 text-white"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            ? "bg-[#D82D8B] text-white shadow-xs"
+                            : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
                         }`}
                       >
                         {t.workspace.backtestTabResults}
@@ -1054,8 +1045,8 @@ export function WorkspaceShell() {
                         onClick={() => setRightBacktestTab("custom")}
                         className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                           rightBacktestTab === "custom"
-                            ? "bg-slate-900 text-white"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                            ? "bg-[#D82D8B] text-white shadow-xs"
+                            : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
                         }`}
                       >
                         {t.workspace.backtestTabCustom}

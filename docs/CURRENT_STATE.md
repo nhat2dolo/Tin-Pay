@@ -1,7 +1,7 @@
 # CURRENT STATE — Tin Pay (MoMo Tech Contest 2026)
 
-- **Last Updated:** `2026-12-03` (sau Wave 3 `v2`)
-- **Current Phase:** `Wave 3 v2 DONE locally (semantic floor calibrated on dev clean split + RAG Advisory, hard-40 Hybrid FPR 0/10, 181/181 PASS). Commit trên main, CHƯA push. Sẵn sàng git push origin main + đóng băng code cho Wave 4 sau khi user duyệt.`
+- **Last Updated:** `2026-12-03` (sau Wave 3 `v2` + Brand/UI polish)
+- **Current Phase:** `Wave 3 v2 + Brand/UI polish DONE locally (MoMo pink theme, TinPay dual-card logo & favicon, demo/sandbox pills removed, 181/181 PASS, gitleaks 0 leaks). Commit trên main, CHƯA push. Sẵn sàng git push origin main + đóng băng code cho Wave 4 sau khi user duyệt.`
 - **Live Demo URL:** `https://tin-pay.vercel.app/` (duy trì liên tục qua chung kết **`2026-12-11`**).
 - **Hard Deadlines:** Submission **`2026-12-03 23:59:59`**, Grand Finals **`2026-12-11`**.
 - **Environment Constraints (`[VERIFIED FACT]`):** Windows 11, `Node v24.15.0`; PowerShell ExecutionPolicy chặn `npm.ps1`/`npx.ps1` nên **luôn dùng `npm.cmd` và `npx.cmd`**. `.env` không bao giờ được đọc/in/commit; CLI cần key chỉ nạp qua `tsx --env-file=.env`. Lưu ý: `tsx -e` qua `npx.cmd` cắt chuỗi ở dòng xuống dòng đầu tiên, nên code inline phải gộp thành 1 dòng.
@@ -16,12 +16,18 @@
   - RAG Advisory: `/api/analyze` không còn gọi `applySemanticMatch()`; kịch bản vượt floor đi vào prompt Gemini dưới dạng `semanticRagHints`; `similarScripts` chỉ trả về / hiển thị khi verdict khác `ALLOW`. JSON ngữ cảnh prompt escape `<` `>` `&`.
   - Harness `--mode=hybrid` khớp production (`retrieveSimilarScriptsForEval`), ghi thêm `ragHintCount` / `ragTopSimilarity`.
   - Chạy lại đúng 2 lệnh `hard-40` (`tier1_embed`, `hybrid`); Demo #5 sạch kiểm chứng `ALLOW`.
+- `[IMPLEMENTED]` **Brand/UI polish** (commit local trên `main`, chưa push; không đổi logic nghiệp vụ, API, schema hay eval):
+  - Logo TinPay 2 thẻ nghiêng: `public/brand/tinpay-mark.png` (256×256) + `src/app/icon.png` (64×64 favicon), nền trong suốt, cắt bỏ chữ; xóa `src/app/icon.svg`. `apple-icon.tsx` / `opengraph-image.tsx` (và `twitter-image.tsx` dùng lại) vẽ lại bằng SVG 2 thẻ, bảng màu `#A50064 → #D82D8B → #FF6B7A`.
+  - Header dùng logo mới + dải accent hồng; gỡ pill `heroBadge` / `sliceTag` / `workspace.badge`, banner Sandbox, nút mở workspace ở hero, pill `SANDBOX` ở khung xác nhận chuyển khoản. Đổi chữ VI/EN sang chuẩn thành phẩm (`Lá chắn Thanh toán`, `Trung tâm Fraud Ops`, ...); xóa key từ điển không còn dùng (`heroBadge`, `sandboxBanner`, `status.*`, `workspace.badge`, ...).
+  - Nút chính và tab đang chọn chuyển từ `bg-slate-900` sang hồng MoMo; nền trang `#fff8fb`, bóng đổ và vòng focus hồng nhẹ; giữ nguyên 4 màu verdict và `forceColorMode="light"`.
+  - `docs/PARTNER_API.md` đổi ví dụ `wrong-key` → `<INVALID_TEST_KEY>`; thêm `.gitleaksignore` cho 1 fingerprint false-positive lịch sử (`48d4c81`).
 
 ## 2. Verified Gate Outputs (`2026-12-03`, sau `v2`) (`[VERIFIED FACT]`)
 - `npm.cmd run lint`: PASS (exit `0`).
 - `npx.cmd tsc --noEmit`: PASS (exit `0`).
 - `npm.cmd test`: **`12` files, `181/181 PASS`** (`slice0_smoke` 12, `slice1_core` 49, `slice2_analyze` 21, `slice3_workspace` 11, `slice4_eval_and_meta` 3, `slice5_hardening` 14, `slice5a_reputation` 9, `slice5b_embedding` 13, `slice5c_campaign_brief` 4, `slice5d_eval_suite` 21, `slice5e_ux_stream` 5, `slice5f_momo_partner` 19).
-- `npm.cmd run build`: PASS (`8/8` static pages, `12` API routes).
+- `npm.cmd run build`: PASS (`8/8` static pages, `12` API routes, favicon `/icon.png`).
+- `gitleaks detect --source . -v`: PASS (`0` leaks, `22` commits trước commit Brand/UI).
 
 ## 3. Kết quả đánh giá (`docs/EVAL_REPORT.md`)
 - **Tier 1 trên `134` ca (không đổi):** `TP 59 | FP 0 | TN 47 | FN 28`; Precision `59/59` [`93.9–100%`], FPR `0/47` [`0–7.6%`], Recall `67.8%`.

@@ -139,7 +139,7 @@ export function CampaignBriefDrawer({
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-0.5 font-mono text-[11px] font-bold text-white">
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#A50064] px-2 py-0.5 font-mono text-[11px] font-bold text-white">
                   <Sparkles className="h-3 w-3" aria-hidden="true" />
                   <span>{campaignId ?? "CAMPAIGN"}</span>
                 </span>
@@ -197,8 +197,8 @@ export function CampaignBriefDrawer({
                 onClick={() => setContentLang("vi")}
                 className={`rounded-md px-2.5 py-1 text-xs font-bold transition ${
                   contentLang === "vi"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-700 hover:bg-slate-100"
+                    ? "bg-[#D82D8B] text-white shadow-xs"
+                    : "text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
                 }`}
               >
                 {cb.tabVi}
@@ -210,8 +210,8 @@ export function CampaignBriefDrawer({
                 onClick={() => setContentLang("en")}
                 className={`rounded-md px-2.5 py-1 text-xs font-bold transition ${
                   contentLang === "en"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-700 hover:bg-slate-100"
+                    ? "bg-[#D82D8B] text-white shadow-xs"
+                    : "text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
                 }`}
               >
                 {cb.tabEn}
@@ -262,7 +262,7 @@ export function CampaignBriefDrawer({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 font-semibold text-white transition hover:bg-slate-800"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3 py-1.5 font-semibold text-white transition hover:bg-[#A50064]"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{cb.retryBtn}</span>

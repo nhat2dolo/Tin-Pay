@@ -1,0 +1,2 @@
+# False positive: example curl header "wrong-key" in docs/PARTNER_API.md commit 48d4c81
+48d4c815d464abbb2aa120de77c128da96d8ccef:docs/PARTNER_API.md:curl-auth-header:109

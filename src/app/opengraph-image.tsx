@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Tin Pay - Pre-Payment Scam Shield & Fintech Fraud Ops";
+export const alt = "TinPay - Pre-Payment Scam Shield & Fintech Fraud Ops";
 
 export const size = {
   width: 1200,
@@ -17,10 +17,25 @@ export default function OpenGraphImage() {
           width: "100%",
           height: "100%",
           display: "flex",
-          background: "#f8fafc",
-          padding: 48,
+          flexDirection: "column",
+          background: "#fff8fb",
         }}
       >
+        <div
+          style={{
+            display: "flex",
+            width: "100%",
+            height: 12,
+            background: "linear-gradient(90deg, #A50064 0%, #D82D8B 55%, #FF6B7A 100%)",
+          }}
+        />
+        <div
+          style={{
+            display: "flex",
+            flexGrow: 1,
+            padding: "36px 48px 48px 48px",
+          }}
+        >
         <div
           style={{
             width: "100%",
@@ -29,9 +44,9 @@ export default function OpenGraphImage() {
             flexDirection: "column",
             justifyContent: "space-between",
             background: "#ffffff",
-            border: "2px solid #e2e8f0",
+            border: "2px solid #fbcfe8",
             borderRadius: 28,
-            padding: "52px 56px",
+            padding: "48px 56px",
           }}
         >
           <div
@@ -41,32 +56,35 @@ export default function OpenGraphImage() {
               gap: 36,
             }}
           >
-            <div
-              style={{
-                width: 128,
-                height: 128,
-                borderRadius: 28,
-                background: "linear-gradient(135deg, #be185d 0%, #9d174d 100%)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                flexShrink: 0,
-              }}
-            >
-              <svg
-                width="80"
-                height="80"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="#ffffff"
-                strokeWidth="2.1"
-                strokeLinecap="round"
+            {/* TinPay dual-card mark, same geometry as /brand/tinpay-mark.png */}
+            <svg width="150" height="144" viewBox="0 0 100 96" fill="none">
+              <defs>
+                <linearGradient id="ogBack" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#A50064" />
+                  <stop offset="1" stopColor="#D82D8B" />
+                </linearGradient>
+                <linearGradient id="ogFront" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0" stopColor="#D82D8B" />
+                  <stop offset="1" stopColor="#FF6B7A" />
+                </linearGradient>
+              </defs>
+              <path
+                d="M2.5 26.5 L63.4 2.5 L63.4 53 L2.5 77 Z"
+                fill="url(#ogBack)"
+                stroke="url(#ogBack)"
+                strokeWidth="4"
                 strokeLinejoin="round"
-              >
-                <path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z" />
-                <path d="m9 12 2 2 4-4" />
-              </svg>
-            </div>
+              />
+              <path
+                d="M36.4 42.5 L97.5 19 L97.5 69 L36.4 93 Z"
+                fill="url(#ogFront)"
+                fillOpacity="0.94"
+                stroke="url(#ogFront)"
+                strokeOpacity="0.94"
+                strokeWidth="4"
+                strokeLinejoin="round"
+              />
+            </svg>
 
             <div
               style={{
@@ -78,7 +96,7 @@ export default function OpenGraphImage() {
               <div
                 style={{
                   display: "flex",
-                  color: "#be185d",
+                  color: "#A50064",
                   fontSize: 18,
                   fontWeight: 700,
                   letterSpacing: "0.12em",
@@ -89,13 +107,13 @@ export default function OpenGraphImage() {
               <div
                 style={{
                   display: "flex",
-                  color: "#0f172a",
+                  color: "#1f2937",
                   fontSize: 64,
                   fontWeight: 800,
                   lineHeight: 1.05,
                 }}
               >
-                Tin Pay
+                TinPay
               </div>
               <div
                 style={{
@@ -118,8 +136,8 @@ export default function OpenGraphImage() {
               fontWeight: 500,
               paddingTop: 12,
               paddingBottom: 12,
-              borderTop: "1px solid #e2e8f0",
-              borderBottom: "1px solid #e2e8f0",
+              borderTop: "1px solid #fce7f3",
+              borderBottom: "1px solid #fce7f3",
             }}
           >
             VietQR EMVCo | Zero-SSRF | Gemini Circuit Breaker | Entity Graph
@@ -197,6 +215,7 @@ export default function OpenGraphImage() {
               BLOCK
             </div>
           </div>
+        </div>
         </div>
       </div>
     ),

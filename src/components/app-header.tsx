@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { BookOpen, Languages, Radar, ShieldCheck } from "lucide-react";
@@ -101,16 +102,25 @@ export function AppHeader() {
   const isWorkspace = pathname?.startsWith("/workspace") ?? false;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-pink-100 bg-white/95 shadow-[0_1px_8px_rgba(216,45,139,0.06)] backdrop-blur">
+      <div
+        aria-hidden="true"
+        className="h-1 w-full bg-gradient-to-r from-[#A50064] via-[#D82D8B] to-[#FF6B7A]"
+      />
       <div className="mx-auto flex w-full max-w-[1640px] flex-wrap items-center justify-between gap-2.5 px-4 py-2.5 sm:gap-3 sm:px-6 lg:px-8">
         <div className="flex min-w-0 items-center gap-3">
           <Link
             href="/"
-            className="flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-600"
+            className="flex min-w-0 items-center gap-2.5 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-[#D82D8B]"
           >
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-pink-700 text-white shadow-sm">
-              <ShieldCheck className="h-5 w-5" aria-hidden="true" />
-            </span>
+            <Image
+              src="/brand/tinpay-mark.png"
+              alt="TinPay"
+              width={38}
+              height={38}
+              unoptimized
+              className="h-9 w-9 shrink-0 object-contain"
+            />
             <span className="min-w-0">
               <span className="block truncate text-base font-bold tracking-tight text-slate-900">
                 {t.nav.brand}
@@ -130,8 +140,8 @@ export function AppHeader() {
             href="/"
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:px-3 sm:text-sm ${
               isHome
-                ? "bg-pink-50 text-pink-800 ring-1 ring-pink-200"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                ? "bg-[#D82D8B] text-white shadow-xs"
+                : "text-slate-600 hover:bg-pink-50 hover:text-[#A50064]"
             }`}
           >
             <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -142,8 +152,8 @@ export function AppHeader() {
             href="/workspace"
             className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition sm:px-3 sm:text-sm ${
               isWorkspace
-                ? "bg-slate-900 text-white"
-                : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                ? "bg-[#D82D8B] text-white shadow-xs"
+                : "text-slate-600 hover:bg-pink-50 hover:text-[#A50064]"
             }`}
           >
             <Radar className="h-4 w-4 shrink-0" aria-hidden="true" />
@@ -158,8 +168,8 @@ export function AppHeader() {
             onClick={toggleEasyRead}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
               easyRead
-                ? "border-pink-300 bg-pink-50 text-pink-900 shadow-2xs ring-1 ring-pink-200"
-                : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100 hover:text-slate-900"
+                ? "border-[#D82D8B]/40 bg-pink-50 text-[#A50064] shadow-2xs ring-1 ring-pink-200"
+                : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
             }`}
           >
             <BookOpen className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />

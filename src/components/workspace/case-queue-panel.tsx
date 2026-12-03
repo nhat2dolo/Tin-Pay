@@ -134,7 +134,7 @@ export function CaseQueuePanel({
                   onClick={() => setStatusFilter(opt.key)}
                   className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
                     active
-                      ? "border-slate-900 bg-slate-900 text-white"
+                      ? "border-[#D82D8B] bg-[#D82D8B] text-white"
                       : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
                   }`}
                 >
@@ -261,7 +261,7 @@ export function CaseQueuePanel({
                         <button
                           type="button"
                           onClick={() => onSelectAndBacktest(item.id)}
-                          className="inline-flex items-center gap-1 rounded-md bg-slate-900 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-slate-800"
+                          className="inline-flex items-center gap-1 rounded-md bg-[#D82D8B] px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-[#A50064]"
                         >
                           <Play className="h-3 w-3" aria-hidden="true" />
                           <span>{t.workspace.queueActionBacktestShort}</span>

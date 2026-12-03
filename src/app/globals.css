@@ -1,12 +1,20 @@
 @import "tailwindcss";
 
+/* MoMo TechDay pink tint for card shadows (light fintech theme, verdict colors untouched) */
+@theme {
+  --shadow-2xs: 0 1px rgb(216 45 139 / 0.05);
+  --shadow-xs: 0 1px 2px 0 rgb(216 45 139 / 0.07);
+  --shadow-sm: 0 1px 3px 0 rgb(216 45 139 / 0.08), 0 1px 2px -1px rgb(165 0 100 / 0.06);
+}
+
 :root {
   color-scheme: light;
-  --color-surface: #f8fafc;
+  --color-surface: #fff8fb;
   --color-card: #ffffff;
   --color-ink: #0f172a;
   --color-muted: #475569;
-  --color-brand: #ae2070;
+  --color-brand: #d82d8b;
+  --color-brand-deep: #a50064;
   --color-brand-soft: #fdf2f8;
   --color-allow: #15803d;
   --color-warn: #b45309;
@@ -25,6 +33,16 @@ body {
     "Noto Sans",
     sans-serif;
   text-rendering: optimizeLegibility;
+}
+
+/* Soft MoMo pink focus ring for keyboard users (zero specificity: Tailwind focus utilities still win) */
+:where(a, button, input, textarea, select, summary, [role="button"], [role="tab"]):focus-visible {
+  outline: 2px solid rgb(216 45 139 / 0.55);
+  outline-offset: 2px;
+}
+
+::selection {
+  background-color: rgb(216 45 139 / 0.18);
 }
 
 code,
