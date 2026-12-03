@@ -1,34 +1,41 @@
 # CURRENT STATE — Tin Pay (MoMo Tech Contest 2026)
 
-- **Last Updated:** `2026-12-02`
-- **Current Phase:** `Slice 0 -> Slice 5 Hardening Patch + Docs Sync Verified (110/110 PASS, 74/74 Tier 1 Eval 100%/0% FPR, Live Demo https://tin-pay.vercel.app/) — Ready for User Review & Commit`
+- **Last Updated:** `2026-12-03` (sau Wave 3)
+- **Current Phase:** `Wave 3 DONE locally (real 45-entry semantic corpus + 134-case 3-way ablation + docs sync, 180/180 PASS). Commit trên main, CHƯA push. Chờ quyết định deploy corpus (FPR hard 7/10) trước khi push.`
 - **Live Demo URL:** `https://tin-pay.vercel.app/` (duy trì liên tục qua chung kết **`2026-12-11`**).
 - **Hard Deadlines:** Submission **`2026-12-03 23:59:59`**, Grand Finals **`2026-12-11`**.
-- **Environment Constraints (`[VERIFIED FACT]`):** Windows 11, `Node v24.15.0`, `npm 11.12.1`; PowerShell ExecutionPolicy blocks `npm.ps1`/`npx.ps1` so **always execute `npm.cmd` and `npx.cmd`**. Local `.env` is never read/printed/committed per Zero-Leak.
+- **Environment Constraints (`[VERIFIED FACT]`):** Windows 11, `Node v24.15.0`; PowerShell ExecutionPolicy chặn `npm.ps1`/`npx.ps1` nên **luôn dùng `npm.cmd` và `npx.cmd`**. `.env` không bao giờ được đọc/in/commit; CLI cần key chỉ nạp qua `tsx --env-file=.env`.
 
 ## 1. Verified Progress
-- `[IMPLEMENTED]` **Slice 0 → Slice 4A.2 (`92/92` tests, committed at `fbaf8ea`).**
-- `[IMPLEMENTED]` **Slice 4B — Pre-Deploy Readiness (`+3` tests -> `95/95`, committed):**
-  - Branding SVG/PNG icons & OpenGraph/Twitter previews (`icon.svg`, `apple-icon.tsx`, `opengraph-image.tsx`, `twitter-image.tsx`, `metadataBase` + `openGraph.url: "/"` in `src/app/layout.tsx`), Vercel Singapore config (`vercel.json` `sin1`), 4 Tier 1 accuracy micro-fixes, 74-case CSV harness (`eval-golden-40.csv` + `eval-holdout-34.csv`), `scripts/eval-golden.ts`, and `tests/slice4_eval_and_meta.test.ts`.
-- `[IMPLEMENTED]` **Slice 4B.2 — Multi-Passcode & Ops Audit Trail (`+1` test -> `96/96`, committed at `8604de4`):**
-  - Multi-passcode `label:code` constant-time matching (`parseOpsPasscodeEntries`, `matchOpsPasscode`, server-enforced `session.sub` anti-spoofing), `hashAuditIp()`, `isAllowedOpsWebhookUrl()` (Zero-SSRF Discord webhook via `after()`), and 5th PostgreSQL table `ops_audit_logs` (`drizzle/0001_wakeful_roland_deschain.sql`) + `recordOpsAuditLog()`.
-- `[IMPLEMENTED]` **Slice 5 Hardening Patch (`tinpay-hardening-2026-12-01.patch`, `+14` tests -> `110/110 PASS`, uncommitted working tree):**
-  - **Rule Safety Rails (`src/lib/core/rule-safety.ts`, `src/app/api/workspace/rules/approve/route.ts`, `src/lib/db/seed-data.ts`, UI errors in `workspace-shell.tsx` & `rule-backtest-panel.tsx`):** `checkRuleSafety()` + `maxActionForPattern()` enforce server-side guards (`RULE_TOO_BROAD`, `OFFICIAL_DOMAIN_PROTECTED`, `KEYWORD_MATCHES_OFFICIAL_DOMAIN`, `PATTERN_VALUE_TOO_GENERIC`, `SCAM_PATTERN_NOT_ENFORCEABLE`, `ACTION_TOO_STRICT_FOR_PATTERN` capping `bank_bin <= WARN`, `scam_pattern <= COOLING_OFF`). Seed dataset expanded from `35` to **`65` transactions** (`50` clean + `15` scams), and approve guard tightens to `backtest.falsePositives > 0`.
-  - **Wallet & EMVCo QR Classification (`src/lib/core/wallet-qr.ts`, `src/lib/core/rule-engine.ts`):** Added `parseWalletPipeQr()` (`2|99|<phone>|...|transfer_myqr` -> `phone` IOC masked, amount mismatch checked, zero CRC penalty); separated tampered EMVCo (`0002*` invalid CRC -> `+45`), `NON_NAPAS_EMVCO_QR` (`8`), and `NON_PAYMENT_QR_PAYLOAD` (`15` unless prompt injection -> `+45`).
-  - **5 New VN Scam Typologies, Obfuscation Defense & False-Positive Calibration (`src/lib/core/rule-engine.ts`, `src/lib/core/url-forensics.ts`, `src/lib/core/gemini-analyzer.ts`):** Added `OTP_CREDENTIAL_REQUEST` (with `hasUnnegatedMatch()` negation window), `INVESTMENT_GUARANTEED_RETURN`, `LOAN_ADVANCE_FEE`, `PRIZE_FEE_SCAM`, `MULE_ACCOUNT_RENTAL` + bilingual `REVERSE_QUESTIONS`, `deobfuscateFolded()` parallel variant matching (`c.o.n.g a.n`, `kh0an t4m giu`), `KNOWN_BENIGN_VN_DOMAINS` + Levenshtein `maxDist = 2` tightened to `len >= 10`, Gemini consistency floor (`ALLOW` + category/tactics or `injectionAttemptDetected` raises floor to `WARN`, never lowers), and honest fallback copy when Tier 2 AI is unavailable.
-  - **Persistence-Only Name Masking & Email Masking (`src/lib/core/prompt-guard.ts`, `src/app/api/analyze/route.ts`):** Added `maskEmail()`, `looksLikeVndAmount()` (preserving round VND amounts from STK over-masking), and `maskPersonName()` applied **only to `persistedEvidenceBundle`** (`vietqr.merchantName` & `aiSummary.extractedRecipientName`) while returning full names to Surface 1 so the payer can verify the recipient.
-  - **Tooling & Docs Sync (`package.json`, `.env.example`, `README.md`, `docs/DECISIONS.md` `ADR-005`):** Installed `tsx@^4.21.0` (`devDependencies`, MIT), added `"eval": "tsx scripts/eval-golden.ts"`, removed example passwords from `.env.example` & `README.md`, disclosed compressed screenshot/text upload to Google Gemini API, logged public GitHub architectural reference repos + licenses under Điều 12 & 28, and updated all counts to `5` PostgreSQL tables, `65` seed transactions (`50` clean + `15` scam), and `110` tests.
+- `[IMPLEMENTED]` **Slice 0 → Slice 5 Hardening** (`110/110`, commit `f93c30c`). Chi tiết lịch sử: `docs/DECISIONS.md` `ADR-001` → `ADR-005`.
+- `[IMPLEMENTED]` **Wave 1** (merge `5030b1b`, `7798e02`): IOC Reputation `30` ngày trần `79` (Slice 5a), AI Campaign Brief + drawer Surface 2 (Slice 5c), nhận diện QR ví MoMo/ZaloPay + Partner API `POST /api/v1/check` (Slice 5f).
+- `[IMPLEMENTED]` **Wave 2** (merge `9b1c3c5`, `8190367`, `cc2c0fe`, fix `845c549`): Semantic Script Matcher `768d` int8 + gom cụm `256d` (Slice 5b), bộ `eval-hard-40` + `20` ảnh PNG + harness ablation 3 chế độ (Slice 5d1), NDJSON 2 pha `?stream=1` + Action Card + TTS + Easy-Read (Slice 5e).
+- `[IMPLEMENTED]` **Wave 3 (`2026-12-03`, commit local trên `main`, chưa push):**
+  - Sinh `src/lib/core/scam-corpus.json` thật: `version 1`, `gemini-embedding-001`, `dim 768`, **`45`** entry (`25` `EVAL-*` + `20` `HOLD-*`), **`95,271` bytes**, `0` ID `HARD-*` / `IMG-*`.
+  - Chạy 4 benchmark (mỗi lệnh 1 lần, tuần tự), lưu `docs/eval/ablation-{tier1-all4, tier1-embed-hard, hybrid-hard, hybrid-images}.json`; quét tự động: `0` secret pattern, `0` nội dung chat thô.
+  - Viết `docs/EVAL_REPORT.md`; đồng bộ `README.md`, `docs/DECISIONS.md` (`ADR-006`), `docs/ARCHITECTURE_MAP.md` (12 endpoints + module mới), `docs/CURRENT_STATE.md`, `docs/HANDOFF.md`.
 
-## 2. Verified Gate Outputs (`2026-12-02`) (`[VERIFIED FACT]`)
-- `npm.cmd run lint`: PASS (`0` errors, `0` warnings).
-- `npx.cmd tsc --noEmit`: PASS (`0` errors).
-- `npm.cmd test`: **`6` files, `110/110 PASS`** (`slice0_smoke`: `12`, `slice1_core`: `49`, `slice2_analyze`: `21`, `slice3_workspace`: `11`, `slice4_eval_and_meta`: `3`, `slice5_hardening`: `14`, `1.89s`).
-- `npm.cmd run eval -- --mode=tier1 --dataset=all`:
-  - **Golden (`n=40`):** `TP=25 | FP=0 | TN=15 | FN=0` (`Precision=100.0%`, `Recall=100.0%`, `FPR=0.0%`, `F1=100.0%`, `tier1Ms p50=0.71ms p95=1.82ms`).
-  - **Holdout (`n=34`):** `TP=20 | FP=0 | TN=14 | FN=0` (`Precision=100.0%`, `Recall=100.0%`, `FPR=0.0%`, `F1=100.0%`, `tier1Ms p50=0.16ms p95=0.80ms`).
-  - **Combined (`n=74`):** `TP=45 | FP=0 | TN=29 | FN=0` (`Precision=100.0%`, `Recall=100.0%`, `FPR=0.0%`, `F1=100.0%`, `tier1Ms p50=0.46ms p95=1.19ms`).
-- `npm.cmd run build`: PASS (`Next.js 16.4.6` Turbopack, `8/8` static routes including `/icon.svg`, `/apple-icon`, `/opengraph-image`, `/twitter-image`).
+## 2. Verified Gate Outputs (`2026-12-03`) (`[VERIFIED FACT]`)
+- `npm.cmd run lint`: PASS (exit `0`).
+- `npx.cmd tsc --noEmit`: PASS (exit `0`).
+- `npm.cmd test`: **`12` files, `180/180 PASS`** (`slice0_smoke` 12, `slice1_core` 49, `slice2_analyze` 21, `slice3_workspace` 11, `slice4_eval_and_meta` 3, `slice5_hardening` 14, `slice5a_reputation` 9, `slice5b_embedding` 12, `slice5c_campaign_brief` 4, `slice5d_eval_suite` 21, `slice5e_ux_stream` 5, `slice5f_momo_partner` 19; `~2.4s`).
+- `npm.cmd run build`: PASS (`Next.js 16.4.6`, `8/8` static pages, `12` API routes).
 
-## 3. Next Actions
-1. Review `git status --short` and `git diff`, then commit the Slice 5 Hardening + Docs Sync changes when ready.
-2. Verify Neon Production (`5` tables migrated via reviewed `drizzle/0000_*.sql` & `drizzle/0001_wakeful_roland_deschain.sql`), live endpoints on `https://tin-pay.vercel.app/`, and Vercel Firewall rate-limiting before `2026-12-03 23:59:59`.
+## 3. Kết quả đánh giá Wave 3 (`docs/EVAL_REPORT.md`, đọc từ `docs/eval/*.json`)
+- **Tier 1 trên `134` ca:** `TP=59 | FP=0 | TN=47 | FN=28`; Precision `59/59` [Wilson 95% `93.9–100%`], FPR `0/47` [`0–7.6%`], Recall `59/87 = 67.8%` [`57.4–76.7%`], `tier1Ms` p95 `1.158 ms`. Golden `25/25`, holdout `20/20`, `0` FP.
+- **Tập mù `hard-40`:** Tier 1 Recall `13/30 = 43.3%`, FPR `0/10`. Tier 1 + Embed và Hybrid: Recall `30/30` [`88.6–100%`] nhưng **FPR `7/10 = 70%`** [`39.7–89.2%`] (`HARD-31, 32, 33, 34, 36, 39, 40`). Exact 4-Level: `30.0%` → `45.0%` → `52.5%`. Hybrid `tier2`: live `38`, fallback `2` (`HARD-04`, `HARD-28`: `503` + timeout), `rateLimitedAfterRetries 0`.
+- **Ảnh (`n=20`):** Tier 1 Recall `1/12`; Hybrid Recall `12/12` [`75.7–100%`], FPR `2/8` (`IMG-13`, `IMG-15`, cả 2 do fallback `503` + timeout kích hoạt Image-Only Fallback Floor `WARN 30`). `IMG-10/11/12` (prompt injection) đều `BLOCK` với Gemini live. `tier2`: live `18`, fallback `2`, `rateLimitedAfterRetries 0`.
+
+## 4. Rủi ro mở (cần quyết định trước `git push`)
+- `/api/analyze` dùng cùng Semantic Matcher trước Gemini. Trước Wave 3 corpus rỗng nên matcher không có tác dụng; sau khi push, production sẽ dùng corpus `45` entry với ngưỡng `0.72`, và benchmark cho thấy `7/10` ca sạch khó bị nâng lên `WARN`. `/api/v1/check` không bị ảnh hưởng.
+- Lựa chọn: (a) push nguyên trạng và công khai giới hạn; (b) giữ corpus rỗng trên production (chỉ dùng cho ablation); (c) hiệu chỉnh ngưỡng trên dữ liệu không mù rồi chạy lại `hard-40` một lần (thay đổi code, ngoài phạm vi Wave 3).
+
+## 5. Next Actions — Wave 4 (trước `18:00`, `2026-12-03`)
+1. Quyết định mục 4, sau đó `git push origin main` và xác nhận Vercel deploy.
+2. Seed 3 ca leo thang live trên production để Entity Graph hiện `CAMPAIGN-1` + `Brief AI`.
+3. Test giao diện mobile `390px` (Surface 1 + Surface 2).
+4. Slide `<= 10` trang (Slide 7 dùng 5 gạch đầu dòng ở `docs/EVAL_REPORT.md` mục 6).
+5. HDSD `<= 1` trang.
+6. Video demo `<= 3` phút.
+7. `gitleaks detect --source . -v`.
+8. `git archive` ra file `.zip` để nộp.

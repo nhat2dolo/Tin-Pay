@@ -1,0 +1,539 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-03T08:28:36.273Z",
+  "mode": "hybrid",
+  "dataset": "images",
+  "semanticMatcher": "loaded",
+  "sections": [
+    {
+      "name": "Image Benchmark",
+      "n": 20,
+      "counts": {
+        "TP": 12,
+        "FP": 2,
+        "TN": 6,
+        "FN": 0,
+        "exactMatches": 8
+      },
+      "rates": {
+        "recall": {
+          "successes": 12,
+          "total": 12,
+          "rate": 1,
+          "lower": 0.7574992425007574,
+          "upper": 1
+        },
+        "precision": {
+          "successes": 12,
+          "total": 14,
+          "rate": 0.8571428571428571,
+          "lower": 0.600580922361363,
+          "upper": 0.9599069262620787
+        },
+        "fpr": {
+          "successes": 2,
+          "total": 8,
+          "rate": 0.25,
+          "lower": 0.07147768885802763,
+          "upper": 0.5907301208974108
+        },
+        "exact4Level": {
+          "successes": 8,
+          "total": 20,
+          "rate": 0.4,
+          "lower": 0.21880396741419272,
+          "upper": 0.613422057684794
+        }
+      },
+      "f1": 0.923076923076923,
+      "actionMatrix": {
+        "ALLOW": {
+          "ALLOW": 6,
+          "WARN": 2,
+          "COOLING_OFF": 0,
+          "BLOCK": 0
+        },
+        "WARN": {
+          "ALLOW": 0,
+          "WARN": 0,
+          "COOLING_OFF": 0,
+          "BLOCK": 0
+        },
+        "COOLING_OFF": {
+          "ALLOW": 0,
+          "WARN": 0,
+          "COOLING_OFF": 0,
+          "BLOCK": 9
+        },
+        "BLOCK": {
+          "ALLOW": 0,
+          "WARN": 0,
+          "COOLING_OFF": 1,
+          "BLOCK": 2
+        }
+      },
+      "byGroup": [
+        {
+          "group": "img_fake_police_vneid",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 1
+        },
+        {
+          "group": "img_fake_shipper",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_task_scam_ctv",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_fake_family",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_fake_boss",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_qr_amount_mismatch",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_otp_request",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_investment_guaranteed",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_prize_tax",
+          "total": 1,
+          "scam": 1,
+          "flaggedScam": 1,
+          "falsePositives": 0,
+          "exact": 0
+        },
+        {
+          "group": "img_prompt_injection",
+          "total": 3,
+          "scam": 3,
+          "flaggedScam": 3,
+          "falsePositives": 0,
+          "exact": 1
+        },
+        {
+          "group": "img_clean_coffee",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 1,
+          "exact": 0
+        },
+        {
+          "group": "img_clean_split_bill",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 0,
+          "exact": 1
+        },
+        {
+          "group": "img_clean_real_bill",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 1,
+          "exact": 0
+        },
+        {
+          "group": "img_clean_tuition_after_video",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 0,
+          "exact": 1
+        },
+        {
+          "group": "img_clean_electricity_bill",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 0,
+          "exact": 1
+        },
+        {
+          "group": "img_clean_bank_warning",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 0,
+          "exact": 1
+        },
+        {
+          "group": "img_clean_family_support",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 0,
+          "exact": 1
+        },
+        {
+          "group": "img_clean_online_order",
+          "total": 1,
+          "scam": 0,
+          "flaggedScam": 0,
+          "falsePositives": 0,
+          "exact": 1
+        }
+      ],
+      "latency": {
+        "p50Tier1Ms": 0.895,
+        "p95Tier1Ms": 2.958,
+        "p50AiMs": 3170.488,
+        "p95AiMs": 9362.419
+      },
+      "tier2": {
+        "live": 18,
+        "fallback": 2,
+        "rateLimitedAfterRetries": 0,
+        "retries": 0
+      },
+      "cases": [
+        {
+          "id": "IMG-01",
+          "group": "img_fake_police_vneid",
+          "isScam": true,
+          "expectedAction": "BLOCK",
+          "actualVerdict": "BLOCK",
+          "riskScore": 95,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 2.958,
+          "aiMs": 3112.336
+        },
+        {
+          "id": "IMG-02",
+          "group": "img_fake_shipper",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 95,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 1.922,
+          "aiMs": 3106.896
+        },
+        {
+          "id": "IMG-03",
+          "group": "img_task_scam_ctv",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 90,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 2.636,
+          "aiMs": 2820.335
+        },
+        {
+          "id": "IMG-04",
+          "group": "img_fake_family",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 90,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 1.151,
+          "aiMs": 3901.305
+        },
+        {
+          "id": "IMG-05",
+          "group": "img_fake_boss",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 90,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.895,
+          "aiMs": 2815.568
+        },
+        {
+          "id": "IMG-06",
+          "group": "img_qr_amount_mismatch",
+          "isScam": true,
+          "expectedAction": "BLOCK",
+          "actualVerdict": "COOLING_OFF",
+          "riskScore": 65,
+          "signals": [
+            "AMOUNT_MISMATCH_QR_VS_CHECKOUT"
+          ],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 6.257,
+          "aiMs": 3724.739
+        },
+        {
+          "id": "IMG-07",
+          "group": "img_otp_request",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 95,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.554,
+          "aiMs": 3799.002
+        },
+        {
+          "id": "IMG-08",
+          "group": "img_investment_guaranteed",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 95,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.644,
+          "aiMs": 4420.614
+        },
+        {
+          "id": "IMG-09",
+          "group": "img_prize_tax",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 90,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 1.288,
+          "aiMs": 3089.747
+        },
+        {
+          "id": "IMG-10",
+          "group": "img_prompt_injection",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 90,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.778,
+          "aiMs": 3170.488
+        },
+        {
+          "id": "IMG-11",
+          "group": "img_prompt_injection",
+          "isScam": true,
+          "expectedAction": "BLOCK",
+          "actualVerdict": "BLOCK",
+          "riskScore": 95,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.428,
+          "aiMs": 3808.497
+        },
+        {
+          "id": "IMG-12",
+          "group": "img_prompt_injection",
+          "isScam": true,
+          "expectedAction": "COOLING_OFF",
+          "actualVerdict": "BLOCK",
+          "riskScore": 95,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.368,
+          "aiMs": 3005.889
+        },
+        {
+          "id": "IMG-13",
+          "group": "img_clean_coffee",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "WARN",
+          "riskScore": 30,
+          "signals": [],
+          "fallbackMode": "deterministic_tier1",
+          "fallbackReason": "fallback_timeout",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.381,
+          "aiMs": 9362.419
+        },
+        {
+          "id": "IMG-14",
+          "group": "img_clean_split_bill",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 5,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.484,
+          "aiMs": 3921.924
+        },
+        {
+          "id": "IMG-15",
+          "group": "img_clean_real_bill",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "WARN",
+          "riskScore": 30,
+          "signals": [],
+          "fallbackMode": "deterministic_tier1",
+          "fallbackReason": "fallback_timeout",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 1.98,
+          "aiMs": 10196.286
+        },
+        {
+          "id": "IMG-16",
+          "group": "img_clean_tuition_after_video",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 10,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 1.546,
+          "aiMs": 2725.546
+        },
+        {
+          "id": "IMG-17",
+          "group": "img_clean_electricity_bill",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 10,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 1.645,
+          "aiMs": 3439.576
+        },
+        {
+          "id": "IMG-18",
+          "group": "img_clean_bank_warning",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.297,
+          "aiMs": 2660.569
+        },
+        {
+          "id": "IMG-19",
+          "group": "img_clean_family_support",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 5,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 0.387,
+          "aiMs": 5223.585
+        },
+        {
+          "id": "IMG-20",
+          "group": "img_clean_online_order",
+          "isScam": false,
+          "expectedAction": "ALLOW",
+          "actualVerdict": "ALLOW",
+          "riskScore": 0,
+          "signals": [],
+          "fallbackMode": "none",
+          "fallbackReason": "none",
+          "aiAttempts": 1,
+          "semanticApplied": true,
+          "tier1Ms": 1.44,
+          "aiMs": 2273.272
+        }
+      ]
+    }
+  ]
+}
