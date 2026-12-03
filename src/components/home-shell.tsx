@@ -1,14 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Info, ShieldCheck } from "lucide-react";
+import { scanWithProgressiveStream } from "@/lib/client/analyze-stream";
 import type { DemoScenario } from "@/lib/client/demo-scenarios";
 import { useLocale } from "@/lib/i18n/locale-store";
 import { InputWorkbench } from "@/components/shield/input-workbench";
 import { SafeCheckoutSandbox } from "@/components/shield/safe-checkout-sandbox";
 import type {
   AnalyzeApiResponse,
+  AnalyzeStreamStatus,
   LocalImageState,
 } from "@/components/shield/types";
 import { VerdictPanel } from "@/components/shield/verdict-panel";
@@ -32,6 +34,8 @@ export function HomeShell() {
   const [activeDemoId, setActiveDemoId] = useState<string | null>(null);
 
   const [isScanning, setIsScanning] = useState(false);
+  const [streamStatus, setStreamStatus] =
+    useState<AnalyzeStreamStatus>("done");
   const [formError, setFormError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<AnalyzeApiResponse | null>(null);
   const [scannedQrPayload, setScannedQrPayload] = useState("");
@@ -41,6 +45,15 @@ export function HomeShell() {
     false,
     false,
   ]);
+
+  const activeRunIdRef = useRef(0);
+  const scanAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      scanAbortRef.current?.abort();
+    };
+  }, []);
 
   const handleSelectDemo = (scenario: DemoScenario) => {
     setActiveDemoId(scenario.id);
@@ -53,6 +66,11 @@ export function HomeShell() {
   };
 
   const handleReset = () => {
+    activeRunIdRef.current += 1;
+    scanAbortRef.current?.abort();
+    scanAbortRef.current = null;
+    setIsScanning(false);
+    setStreamStatus("done");
     setActiveDemoId(null);
     setRawQrPayload("");
     setChatText("");
@@ -66,10 +84,12 @@ export function HomeShell() {
   };
 
   const handleScan = async () => {
+    const trimmedQr = rawQrPayload.trim();
+    const trimmedText = chatText.trim();
     const urls = parseUrlsField(urlsInput);
     const hasContent =
-      rawQrPayload.trim().length > 0 ||
-      chatText.trim().length > 0 ||
+      trimmedQr.length > 0 ||
+      trimmedText.length > 0 ||
       urls.length > 0 ||
       imageState !== null;
 
@@ -86,39 +106,88 @@ export function HomeShell() {
         ? Math.round(parsedAmount)
         : undefined;
 
+    scanAbortRef.current?.abort();
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
+    const runId = activeRunIdRef.current + 1;
+    activeRunIdRef.current = runId;
+
+    let tier1Rendered = false;
+    let tier1VerdictSnapshot: AnalyzeApiResponse["verdict"] | null = null;
+    let tier1QuestionsSnapshot: string | null = null;
+
     setFormError(null);
     setIsScanning(true);
 
     try {
-      const response = await fetch("/api/analyze", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          rawQrPayload: rawQrPayload.trim() || undefined,
-          text: chatText.trim() || undefined,
+      const outcome = await scanWithProgressiveStream(
+        {
+          rawQrPayload: trimmedQr || undefined,
+          text: trimmedText || undefined,
           urls: urls.length > 0 ? urls : undefined,
           amountVnd,
           imageBase64: imageState?.imageBase64,
           imageMimeType: imageState?.imageMimeType,
           locale,
-        }),
-      });
+        },
+        {
+          signal: controller.signal,
+          onTier1: (chunk) => {
+            if (activeRunIdRef.current !== runId) return;
+            tier1Rendered = true;
+            tier1VerdictSnapshot = chunk.preliminary.verdict;
+            tier1QuestionsSnapshot = JSON.stringify(
+              chunk.preliminary.evidenceBundle.reverseQuestions
+            );
+            setScanResult(chunk.preliminary);
+            setScannedQrPayload(trimmedQr);
+            setScanSequence((seq) => seq + 1);
+            setCheckedQuestions([false, false, false]);
+            setStreamStatus("analyzing_ai");
+          },
+          onSlowAi: () => {
+            if (activeRunIdRef.current !== runId) return;
+            setStreamStatus((prev) => (prev === "done" ? "done" : "slow_ai"));
+          },
+          onFinal: (chunk) => {
+            if (activeRunIdRef.current !== runId) return;
+            if (!tier1Rendered) {
+              setScannedQrPayload(trimmedQr);
+              setScanSequence((seq) => seq + 1);
+              setCheckedQuestions([false, false, false]);
+            } else {
+              const finalQuestionsJson = JSON.stringify(
+                chunk.final.evidenceBundle.reverseQuestions
+              );
+              if (
+                (tier1VerdictSnapshot !== null &&
+                  chunk.final.verdict !== tier1VerdictSnapshot) ||
+                (tier1QuestionsSnapshot !== null &&
+                  finalQuestionsJson !== tier1QuestionsSnapshot)
+              ) {
+                setCheckedQuestions([false, false, false]);
+              }
+            }
+            setScanResult(chunk.final);
+            setStreamStatus("done");
+          },
+        }
+      );
 
-      if (!response.ok) {
-        if (response.status === 429) {
-          const retryAfterRaw = response.headers.get("retry-after");
-          const retrySeconds = Math.max(
-            1,
-            Number.parseInt(retryAfterRaw ?? "60", 10) || 60
-          );
+      if (activeRunIdRef.current !== runId) {
+        return;
+      }
+
+      if (!outcome.ok) {
+        setStreamStatus("done");
+        if (outcome.status === 429) {
+          const retrySeconds = outcome.retryAfterSec ?? 60;
           setFormError(
             t.shield.rateLimitError.replace("{seconds}", String(retrySeconds))
           );
-        } else if (response.status === 413) {
+        } else if (outcome.status === 413) {
           setFormError(t.shield.imageTooLargeServerError);
-        } else if (response.status >= 400 && response.status < 500) {
+        } else if (outcome.status >= 400 && outcome.status < 500) {
           setFormError(t.shield.badRequestError);
         } else {
           setFormError(t.shield.networkError);
@@ -126,15 +195,21 @@ export function HomeShell() {
         return;
       }
 
-      const data = (await response.json()) as AnalyzeApiResponse;
-      setScanResult(data);
-      setScannedQrPayload(rawQrPayload.trim());
-      setScanSequence((seq) => seq + 1);
-      setCheckedQuestions([false, false, false]);
-    } catch {
+      setScanResult(outcome.data);
+      setStreamStatus("done");
+    } catch (err) {
+      if (activeRunIdRef.current !== runId) {
+        return;
+      }
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      setStreamStatus("done");
       setFormError(t.shield.networkError);
     } finally {
-      setIsScanning(false);
+      if (activeRunIdRef.current === runId) {
+        setIsScanning(false);
+      }
     }
   };
 
@@ -197,7 +272,7 @@ export function HomeShell() {
 
       {/* Main 2-Column Shield Workbench */}
       <div className="grid items-start gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-5">
+        <div className="min-w-0 lg:col-span-5">
           <InputWorkbench
             rawQrPayload={rawQrPayload}
             onRawQrPayloadChange={setRawQrPayload}
@@ -218,17 +293,18 @@ export function HomeShell() {
           />
         </div>
 
-        <div className="space-y-5 lg:col-span-7">
+        <div className="min-w-0 space-y-5 lg:col-span-7">
           {scanResult ? (
             <>
               <VerdictPanel
                 key={`verdict-${scanSequence}`}
                 result={scanResult}
+                streamStatus={streamStatus}
                 checkedQuestions={checkedQuestions}
                 onToggleQuestion={toggleQuestion}
               />
               <SafeCheckoutSandbox
-                key={`checkout-${scanSequence}`}
+                key={`checkout-${scanSequence}-${scanResult.verdict}`}
                 result={scanResult}
                 rawQrPayload={scannedQrPayload}
                 checkoutAmountVnd={checkoutAmountVnd}

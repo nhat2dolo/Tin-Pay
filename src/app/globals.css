@@ -37,3 +37,18 @@ kbd {
     Consolas,
     monospace;
 }
+
+/* Human-Centered Easy Read Mode (older users & high-stress moments) */
+html.easy-read {
+  font-size: 112.5%;
+}
+
+html.easy-read body {
+  line-height: 1.65;
+}
+
+html.easy-read button,
+html.easy-read [role="button"],
+html.easy-read summary {
+  min-height: 44px;
+}

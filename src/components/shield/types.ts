@@ -47,7 +47,17 @@ export interface AnalyzeApiResponse {
   matchedRuleIds: string[];
   iocs: ExtractedIoc[];
   evidenceBundle: MergedEvidenceBundle;
+  tier1Verdict?: VerdictLevel;
+  tier1RiskScore?: number;
+  similarScripts?: Array<{
+    id: string;
+    group: string;
+    snippet: string;
+    similarity: number;
+  }>;
 }
+
+export type AnalyzeStreamStatus = "analyzing_ai" | "slow_ai" | "done";
 
 export interface EscalateApiResponse {
   ok?: boolean;

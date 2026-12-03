@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { createAnalyzeStreamResponse } from "@/lib/core/analyze-stream-encoder";
 import { analyzeWithGeminiCircuitBreaker } from "@/lib/core/gemini-analyzer";
 import { maskPersonName, maskPiiText } from "@/lib/core/prompt-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
@@ -286,6 +287,7 @@ export async function POST(request: Request) {
     Math.round(performance.now() - reputationStartedAt)
   );
 
+  const finalizeAnalyzePayload = async () => {
   const aiStartedAt = performance.now();
   const merged = await analyzeWithGeminiCircuitBreaker({
     tier1,
@@ -369,8 +371,7 @@ export async function POST(request: Request) {
     dbWriteMs,
   };
 
-  return NextResponse.json(
-    {
+  return {
       caseId,
       persisted,
       caseStatus,
@@ -398,10 +399,26 @@ export async function POST(request: Request) {
       matchedRuleIds: tier1.matchedRuleIds,
       iocs: merged.iocs,
       evidenceBundle: merged.evidenceBundle,
-    },
-    {
-      status: 200,
-      headers: NO_STORE_HEADERS,
-    }
-  );
+      tier1Verdict: tier1.verdict,
+      tier1RiskScore: tier1.riskScore,
+    };
+  };
+
+  if (new URL(request.url).searchParams.get("stream") === "1") {
+    return createAnalyzeStreamResponse({
+      tier1,
+      locale: input.locale,
+      hasImage,
+      rulesUnavailable,
+      iocSightings,
+      latencySoFarMs: Math.max(1, Math.round(performance.now() - startedAt)),
+      latencyBreakdownSoFar: { dbReadMs, tier1Ms, reputationMs },
+      computeFinal: finalizeAnalyzePayload,
+    });
+  }
+
+  return NextResponse.json(await finalizeAnalyzePayload(), {
+    status: 200,
+    headers: NO_STORE_HEADERS,
+  });
 }

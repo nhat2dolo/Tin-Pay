@@ -13,6 +13,8 @@ export interface Dictionary {
     surface1: string;
     surface2: string;
     localeLabel: string;
+    easyReadLabel: string;
+    easyReadTitle: string;
   };
   home: {
     badge: string;
@@ -96,6 +98,47 @@ export interface Dictionary {
       BLOCK: string;
     };
     riskScoreLabel: string;
+    streamAnalyzingAi: string;
+    streamSlowAi: string;
+    aiLiftElevated: string;
+    aiLiftImageFloor: string;
+    aiLiftShortCircuit: string;
+    aiLiftAligned: string;
+    aiLiftTier1Only: string;
+    speakResultBtn: string;
+    stopSpeakingBtn: string;
+    similarScriptsHeading: string;
+    similarScriptsMatchBadge: string;
+    technicalDetailsSummary: string;
+    actionCard: {
+      heading: string;
+      BLOCK: {
+        badge: string;
+        step1: string;
+        step2: string;
+        step3: string;
+        step4: string;
+      };
+      COOLING_OFF: {
+        badge: string;
+        step1: string;
+        step2: string;
+        step3: string;
+        step4: string;
+      };
+      WARN: {
+        badge: string;
+        step1: string;
+        step2: string;
+        step3: string;
+      };
+      ALLOW: {
+        badge: string;
+        step1: string;
+        step2: string;
+        step3: string;
+      };
+    };
     iocReputationHeading: string;
     iocReputationItem: string;
     ocrContextHeading: string;
@@ -357,6 +400,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       surface1: "Surface 1: Lá chắn người dùng",
       surface2: "Surface 2: Bàn làm việc Ops",
       localeLabel: "Chuyển ngôn ngữ",
+      easyReadLabel: "Dễ đọc",
+      easyReadTitle: "Bật hoặc tắt chế độ chữ lớn, nút bấm rộng dễ nhìn",
     },
     home: {
       badge: "Surface 1 · Trợ lý tiền-giao-dịch",
@@ -459,6 +504,55 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         BLOCK: "CHẶN KHẨN CẤP · Nguy cơ lừa đảo rất cao",
       },
       riskScoreLabel: "Điểm rủi ro",
+      streamAnalyzingAi:
+        "Đã xong Luật tĩnh (< 50ms) — AI đang đọc kỹ ngữ cảnh & ảnh...",
+      streamSlowAi:
+        "AI đang phân tích kỹ ảnh chụp, vui lòng chờ thêm vài giây...",
+      aiLiftElevated:
+        "Luật tĩnh: {tier1Verdict} {tier1Score} → Gemini AI nâng lên: {finalVerdict} {finalScore}",
+      aiLiftImageFloor:
+        "Luật tĩnh: {tier1Verdict} {tier1Score} → Sàn an toàn ảnh chụp: {finalVerdict} {finalScore}",
+      aiLiftShortCircuit:
+        "Chặn tức thì theo Rule Tầng 1: {finalVerdict} {finalScore} (< 50ms)",
+      aiLiftAligned:
+        "Giữ mức bảo vệ sau kiểm tra AI: {finalVerdict} {finalScore}",
+      aiLiftTier1Only:
+        "Kết quả Luật tĩnh Tầng 1: {finalVerdict} {finalScore}",
+      speakResultBtn: "Đọc kết quả",
+      stopSpeakingBtn: "Dừng đọc",
+      similarScriptsHeading: "Giống kịch bản đã cảnh báo",
+      similarScriptsMatchBadge: "Tương đồng {pct}%",
+      technicalDetailsSummary:
+        "Chi tiết thực thể kỹ thuật & độ trễ xử lý (bấm để mở)",
+      actionCard: {
+        heading: "Việc cần làm ngay",
+        BLOCK: {
+          badge: "DỪNG CHUYỂN TIỀN NGAY",
+          step1: "1. Dừng chuyển tiền ngay lập tức, tuyệt đối không nhập mã PIN hay OTP.",
+          step2: "2. Ngắt ngay cuộc gọi, cuộc gọi video hoặc đoạn chat đang thúc giục bạn.",
+          step3: "3. Tự gọi hotline in trên mặt sau thẻ hoặc mở trực tiếp ứng dụng ngân hàng chính thức để kiểm tra.",
+          step4: "4. Lưu lại ảnh chụp màn hình tin nhắn và mã QR để đối chiếu hoặc trình báo cơ quan chức năng.",
+        },
+        COOLING_OFF: {
+          badge: "TẠM DỪNG 60 GIÂY ĐỂ KIỂM CHỨNG",
+          step1: "1. Đặt điện thoại xuống 60 giây — kẻ gian luôn tạo áp lực gấp gáp để bạn không kịp suy nghĩ.",
+          step2: "2. Tự gọi điện thông thường cho người thân hoặc đơn vị liên quan theo số bạn đã lưu sẵn từ trước.",
+          step3: "3. Không bấm vào liên kết lạ, không cài tệp ngoài kho ứng dụng và không chia sẻ màn hình.",
+          step4: "4. Chỉ quyết định sau khi đã tự xác minh độc lập đủ 3 câu hỏi kiểm chứng bên dưới.",
+        },
+        WARN: {
+          badge: "KIỂM TRA LẠI TRƯỚC KHI CHUYỂN",
+          step1: "1. Đối chiếu kỹ tên chủ tài khoản nhận tiền trên màn hình ngân hàng với người bạn định chuyển.",
+          step2: "2. Kiểm tra lại số tiền hiển thị xem có khớp thỏa thuận hay bị mã QR gài sẵn mức cao hơn.",
+          step3: "3. Nếu đối phương đổi số tài khoản hoặc gửi đường dẫn lạ vào phút chót, hãy gọi xác nhận qua kênh độc lập.",
+        },
+        ALLOW: {
+          badge: "CÓ THỂ TIẾP TỤC · GIỮ THÓI QUEN AN TOÀN",
+          step1: "1. Kiểm tra lần cuối tên người nhận và số tiền trên ứng dụng ngân hàng chính thức trước khi xác nhận.",
+          step2: "2. Không cung cấp mã OTP hoặc mật khẩu đăng nhập ngân hàng cho bất kỳ ai trong mọi tình huống.",
+          step3: "3. Nếu cuộc trò chuyện bất ngờ chuyển sang hối thúc gấp hoặc gửi thêm liên kết lạ, hãy quét kiểm tra lại.",
+        },
+      },
       iocReputationHeading: "Cảnh báo lịch sử thực thể (30 ngày qua)",
       iocReputationItem:
         "Thực thể {entity} đã xuất hiện trong {count} ca cảnh báo khác trong 30 ngày qua",
@@ -754,6 +848,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       surface1: "Surface 1: User Shield",
       surface2: "Surface 2: Ops Workspace",
       localeLabel: "Switch language",
+      easyReadLabel: "Easy Read",
+      easyReadTitle: "Toggle larger text and touch-friendly buttons",
     },
     home: {
       badge: "Surface 1 · Pre-Payment Context Shield",
@@ -856,6 +952,55 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         BLOCK: "BLOCK · Stop Transfer Immediately",
       },
       riskScoreLabel: "Risk Score",
+      streamAnalyzingAi:
+        "Static rules complete (< 50ms) — AI is reading context & screenshot...",
+      streamSlowAi:
+        "AI is carefully analyzing the screenshot, please wait a few more seconds...",
+      aiLiftElevated:
+        "Static rules: {tier1Verdict} {tier1Score} → Gemini AI elevated to: {finalVerdict} {finalScore}",
+      aiLiftImageFloor:
+        "Static rules: {tier1Verdict} {tier1Score} → Screenshot safety floor: {finalVerdict} {finalScore}",
+      aiLiftShortCircuit:
+        "Tier 1 Active Rule Short-Circuit: {finalVerdict} {finalScore} (< 50ms)",
+      aiLiftAligned:
+        "Verified after AI context check: {finalVerdict} {finalScore}",
+      aiLiftTier1Only:
+        "Tier 1 Static Rules Result: {finalVerdict} {finalScore}",
+      speakResultBtn: "Read aloud",
+      stopSpeakingBtn: "Stop reading",
+      similarScriptsHeading: "Matches Known Scam Scripts",
+      similarScriptsMatchBadge: "{pct}% match",
+      technicalDetailsSummary:
+        "Technical IOCs & execution latency (click to expand)",
+      actionCard: {
+        heading: "Immediate Action Checklist",
+        BLOCK: {
+          badge: "STOP TRANSFER IMMEDIATELY",
+          step1: "1. Stop the transfer immediately — do not enter your PIN or OTP.",
+          step2: "2. Hang up the call, video call, or chat pressuring you right now.",
+          step3: "3. Call the official hotline printed on the back of your bank card or inside your official banking app.",
+          step4: "4. Save screenshots of the chat and QR code for verification or reporting to authorities.",
+        },
+        COOLING_OFF: {
+          badge: "PAUSE 60 SECONDS TO VERIFY",
+          step1: "1. Step back for 60 seconds — scammers manufacture urgency so you cannot verify calmly.",
+          step2: "2. Place a standard phone call to your family member or institution using a number you saved previously.",
+          step3: "3. Never open untrusted links, sideload apps, or turn on screen sharing during a call.",
+          step4: "4. Proceed only after independently confirming all 3 reverse-verification questions below.",
+        },
+        WARN: {
+          badge: "DOUBLE-CHECK BEFORE PAYING",
+          step1: "1. Verify that the account holder name shown in your banking app matches the intended recipient.",
+          step2: "2. Check that the payment amount matches what you agreed and was not pre-filled higher by the QR code.",
+          step3: "3. If the sender changed bank accounts at the last minute or sent an unfamiliar link, confirm via an independent channel.",
+        },
+        ALLOW: {
+          badge: "SAFE TO PROCEED · STAY VIGILANT",
+          step1: "1. Perform a final check on recipient name and transfer amount inside your official banking app.",
+          step2: "2. Never share OTP codes or banking passwords with anyone under any circumstance.",
+          step3: "3. Re-scan immediately if the conversation suddenly introduces urgency or unfamiliar links.",
+        },
+      },
       iocReputationHeading: "Entity Reputation Alert (Past 30 Days)",
       iocReputationItem:
         "Entity {entity} has appeared in {count} other high-risk alert case(s) in the past 30 days",
