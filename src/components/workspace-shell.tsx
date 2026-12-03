@@ -78,6 +78,9 @@ export function WorkspaceShell() {
   const [approvingKey, setApprovingKey] = useState<string | null>(null);
   const [archivingRuleId, setArchivingRuleId] = useState<string | null>(null);
   const [resolvingCaseId, setResolvingCaseId] = useState<string | null>(null);
+  const [resolvingCampaignId, setResolvingCampaignId] = useState<string | null>(
+    null
+  );
 
   const [customPatternType, setCustomPatternType] =
     useState<RulePatternType>("bank_bin");
@@ -593,6 +596,39 @@ export function WorkspaceShell() {
     }
   };
 
+  const handleResolveCampaign = async (campaignId: string, caseIds: string[]) => {
+    touchActivity();
+    if (caseIds.length === 0) return;
+    setResolvingCampaignId(campaignId);
+    setErrorBanner(null);
+
+    try {
+      const res = await fetch("/api/workspace/cases/resolve-batch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ caseIds: caseIds.slice(0, 20) }),
+      });
+      if (res.status === 401) {
+        setAuthenticated(false);
+        setErrorBanner(t.workspace.errors.unauthorized);
+        return;
+      }
+      if (res.status === 429) {
+        setErrorBanner(t.workspace.errors.rateLimited);
+        return;
+      }
+      if (!res.ok) {
+        setErrorBanner(t.workspace.errors.network);
+        return;
+      }
+      await loadOverview();
+    } catch {
+      setErrorBanner(t.workspace.errors.network);
+    } finally {
+      setResolvingCampaignId(null);
+    }
+  };
+
   const syncStatusLabel = idlePaused
     ? t.workspace.syncIdlePaused
     : isPaused
@@ -934,6 +970,11 @@ export function WorkspaceShell() {
               {/* Tier 2: CENTERED WIDE HERO — Fraud Entity Graph (12/12 Full Width) */}
               <EntityGraphPanel
                 graph={overview.graph}
+                rules={overview.rules}
+                resolvingCaseId={resolvingCaseId}
+                resolvingCampaignId={resolvingCampaignId}
+                onResolveCase={handleResolveCase}
+                onResolveCampaign={handleResolveCampaign}
                 onSelectCaseForBacktest={handleSelectAndBacktestCase}
                 onLoadIocIntoCustomBacktest={(preset) => {
                   setCustomPatternType(preset.patternType);

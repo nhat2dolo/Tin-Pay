@@ -257,6 +257,12 @@ export interface Dictionary {
     graphCampaignAvgScoreLabel: string;
     graphCampaignPivotLabel: string;
     graphCampaignBacktestBtn: string;
+    graphCampaignResolveBtn: string;
+    graphCampaignResolvingBtn: string;
+    graphCampaignMitigatedSummary: string;
+    graphCampaignMitigatedShow: string;
+    graphCampaignMitigatedHide: string;
+    graphCampaignBlockedBadge: string;
     graphEmpty: string;
     graphInspectorHeading: string;
     graphInspectorEmpty: string;
@@ -264,12 +270,17 @@ export interface Dictionary {
     graphInspectorIocTitle: string;
     graphInspectorLinkedCases: string;
     graphInspectorProposeBtn: string;
+    graphInspectorResolveBtn: string;
+    graphInspectorResolvingBtn: string;
     graphInspectorBacktestIocBtn: string;
     graphFilterAriaLabel: string;
     graphFilterFocusRisky: string;
     graphFilterShowAll: string;
     graphFilterVisibleCount: string;
     graphFilterAllSafeHint: string;
+    graphFilterAllResolvedHint: string;
+    graphFilterSwitchAllBtn: string;
+    graphCaseResolvedPill: string;
     graphLegendRiskyCase: string;
     graphLegendSharedHub: string;
     graphLegendSingleEntity: string;
@@ -670,11 +681,17 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphSubtitle:
         "Liên kết Case <-> IOC đã ẩn danh PII. Các nút Hub định danh cao (STK/SĐT/Domain) nối từ 2 ca trở lên được tách thành cụm chiến dịch.",
       graphHubBadge: "HUB",
-      graphCampaignsHeading: "Cụm chiến dịch lừa đảo phát hiện tự động",
+      graphCampaignsHeading: "Cụm chiến dịch lừa đảo cần xử lý",
       graphCampaignCasesLabel: "ca",
       graphCampaignAvgScoreLabel: "TB Risk",
       graphCampaignPivotLabel: "Nút trung tâm",
       graphCampaignBacktestBtn: "Backtest nút trung tâm",
+      graphCampaignResolveBtn: "Đóng cụm",
+      graphCampaignResolvingBtn: "Đang đóng...",
+      graphCampaignMitigatedSummary: "Đã chặn bằng rule cho {count} cụm chiến dịch",
+      graphCampaignMitigatedShow: "Xem chi tiết",
+      graphCampaignMitigatedHide: "Thu gọn",
+      graphCampaignBlockedBadge: "Đã chặn · {action}",
       graphEmpty: "Chưa có nút đồ thị nào. Hãy quét ca trên Lá chắn Thanh toán để xem mạng lưới IOC.",
       graphInspectorHeading: "Inspector nút đang chọn",
       graphInspectorEmpty: "Nhấp vào 1 nút Case hoặc IOC trên đồ thị để xem chi tiết.",
@@ -682,12 +699,17 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphInspectorIocTitle: "Chi tiết Thực thể IOC",
       graphInspectorLinkedCases: "Số ca liên kết",
       graphInspectorProposeBtn: "Phân tích & Backtest ca này",
+      graphInspectorResolveBtn: "Đóng ca này",
+      graphInspectorResolvingBtn: "Đang đóng ca...",
       graphInspectorBacktestIocBtn: "Đưa IOC sang Custom Backtest",
       graphFilterAriaLabel: "Chế độ xem đồ thị",
       graphFilterFocusRisky: "Tập trung rủi ro",
       graphFilterShowAll: "Tất cả",
       graphFilterVisibleCount: "Đang hiện {visible}/{total} nút",
       graphFilterAllSafeHint: "Hiện chỉ có ca an toàn nên đồ thị hiển thị toàn bộ.",
+      graphFilterAllResolvedHint: "Tất cả các ca rủi ro đã được đóng. Chuyển sang 'Tất cả' để xem lại lịch sử.",
+      graphFilterSwitchAllBtn: "Xem tất cả lịch sử",
+      graphCaseResolvedPill: "Đã đóng",
       graphLegendRiskyCase: "Ca rủi ro",
       graphLegendSharedHub: "Hub dùng chung",
       graphLegendSingleEntity: "Thực thể đơn",
@@ -1100,11 +1122,17 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphSubtitle:
         "Links PII-masked cases and IOCs. High-precision Hubs (Bank Account / Phone / Domain) bridging >= 2 risky reports form Fraud Campaigns.",
       graphHubBadge: "HUB",
-      graphCampaignsHeading: "Auto-Detected Fraud Campaigns (BFS Clustering)",
+      graphCampaignsHeading: "Active Fraud Campaigns",
       graphCampaignCasesLabel: "cases",
       graphCampaignAvgScoreLabel: "Avg Risk",
       graphCampaignPivotLabel: "Pivot IOC",
       graphCampaignBacktestBtn: "Backtest Pivot IOC",
+      graphCampaignResolveBtn: "Close cluster",
+      graphCampaignResolvingBtn: "Closing...",
+      graphCampaignMitigatedSummary: "{count} campaign(s) already covered by active rules",
+      graphCampaignMitigatedShow: "Show",
+      graphCampaignMitigatedHide: "Hide",
+      graphCampaignBlockedBadge: "Blocked · {action}",
       graphEmpty: "No graph nodes yet. Submit or seed cases to inspect cross-case IOC hubs.",
       graphInspectorHeading: "Selected Node Inspector",
       graphInspectorEmpty: "Click any Case or IOC node in the graph to inspect linked entities.",
@@ -1112,12 +1140,17 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphInspectorIocTitle: "IOC Entity Details",
       graphInspectorLinkedCases: "Linked cases",
       graphInspectorProposeBtn: "Propose & Backtest Case",
+      graphInspectorResolveBtn: "Resolve case",
+      graphInspectorResolvingBtn: "Resolving...",
       graphInspectorBacktestIocBtn: "Load IOC into Custom Backtest",
       graphFilterAriaLabel: "Graph view mode",
       graphFilterFocusRisky: "Focus risky",
       graphFilterShowAll: "Show all",
       graphFilterVisibleCount: "Showing {visible}/{total} nodes",
       graphFilterAllSafeHint: "Only safe cases so far, so the full graph is shown.",
+      graphFilterAllResolvedHint: "All risky cases have been resolved. Switch to 'Show all' to inspect history.",
+      graphFilterSwitchAllBtn: "View full history",
+      graphCaseResolvedPill: "Resolved",
       graphLegendRiskyCase: "Risky case",
       graphLegendSharedHub: "Shared hub",
       graphLegendSingleEntity: "Single entity",

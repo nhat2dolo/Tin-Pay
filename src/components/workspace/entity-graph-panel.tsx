@@ -16,6 +16,9 @@ import {
 } from "@xyflow/react";
 import {
   AlertCircle,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   GitBranch,
   Globe,
   Landmark,
@@ -27,6 +30,7 @@ import {
 } from "lucide-react";
 import type { CampaignBriefResult } from "@/lib/core/campaign-brief";
 import type {
+  FraudCampaignCluster,
   FraudCaseNodeData,
   FraudEntityGraphData,
   FraudEntityGraphEdge,
@@ -34,34 +38,51 @@ import type {
   FraudIocNodeData,
 } from "@/lib/core/entity-graph";
 import type {
+  CaseStatus,
   IocEntityType,
   RulePatternType,
   VerdictLevel,
 } from "@/lib/db/schema";
 import { useLocale } from "@/lib/i18n/locale-store";
 import { CampaignBriefDrawer } from "@/components/workspace/campaign-brief-drawer";
-import { extractBankBinFromDisplay } from "@/components/workspace/types";
+import {
+  extractBankBinFromDisplay,
+  type WorkspaceRuleItem,
+} from "@/components/workspace/types";
 
 interface EntityGraphPanelProps {
   graph: FraudEntityGraphData;
+  rules: readonly WorkspaceRuleItem[];
+  resolvingCaseId: string | null;
+  resolvingCampaignId: string | null;
   onSelectCaseForBacktest: (caseId: string) => void;
   onLoadIocIntoCustomBacktest: (params: {
     patternType: RulePatternType;
     patternValue: string;
     name: string;
   }) => void;
+  onResolveCase: (caseId: string) => void;
+  onResolveCampaign: (campaignId: string, caseIds: string[]) => void;
 }
+
+type IocNodeRenderData = FraudIocNodeData & {
+  displayDegree?: number;
+};
 
 type CaseFlowNode = FlowNode<
   FraudCaseNodeData & Record<string, unknown>,
   "caseNode"
 >;
 type IocFlowNode = FlowNode<
-  FraudIocNodeData & Record<string, unknown>,
+  IocNodeRenderData & Record<string, unknown>,
   "iocNode"
 >;
 type GraphFlowNode = CaseFlowNode | IocFlowNode;
 type GraphViewMode = "risky" | "all";
+type RiskFocusResult =
+  | { kind: "risky"; nodeIds: Set<string> }
+  | { kind: "all_safe_active"; nodeIds: Set<string> }
+  | { kind: "all_resolved"; nodeIds: Set<string> };
 
 const BRAND_PINK = "#d82d8b";
 const HUB_SOFT_BG = "#fdf2f8";
@@ -83,6 +104,12 @@ const VERDICT_ACCENT: Record<VerdictLevel, { bar: string; badge: string }> = {
     bar: "#16a34a",
     badge: "bg-emerald-50 text-emerald-700 ring-emerald-200",
   },
+};
+
+const CASE_STATUS_BADGE_STYLE: Record<CaseStatus, string> = {
+  escalated: "bg-rose-700 text-white",
+  open: "bg-slate-800 text-white",
+  resolved: "bg-slate-200 text-slate-700",
 };
 
 const HANDLE_BASE_STYLE = {
@@ -133,48 +160,104 @@ function mapIocToRulePattern(params: {
   return { patternType, patternValue };
 }
 
+function findMatchingActiveRule(
+  pivotIoc: {
+    entityType: IocEntityType;
+    entityKey: string;
+    entityDisplay: string;
+  },
+  rules: readonly WorkspaceRuleItem[]
+): WorkspaceRuleItem | null {
+  const { patternType, patternValue } = mapIocToRulePattern(pivotIoc);
+  const normalizedPivot = patternValue.trim().toLowerCase();
+  if (!normalizedPivot) return null;
+
+  for (const rule of rules) {
+    if (rule.status !== "active") continue;
+    const normalizedRule = rule.patternValue.trim().toLowerCase();
+    if (!normalizedRule) continue;
+
+    if (rule.patternType === patternType && normalizedRule === normalizedPivot) {
+      return rule;
+    }
+    if (
+      pivotIoc.entityType === "domain" &&
+      rule.patternType === "domain_keyword" &&
+      normalizedPivot.includes(normalizedRule)
+    ) {
+      return rule;
+    }
+  }
+  return null;
+}
+
 /**
- * Risk-focus subset: risky cases (verdict !== ALLOW) + IOCs they touch, plus every
- * shared Hub with the cases linked to it. Returns null when the graph has no risk
- * signal at all, so the caller falls back to showing every node (never an empty canvas).
+ * Computes the active subgraph for Risk-Focus mode:
+ * - Unresolved risky cases (`status !== "resolved" && verdict !== "ALLOW"`) + active Hubs and their unresolved linked cases.
+ * - When only unresolved ALLOW cases exist, shows active safe cases (`all_safe_active`).
+ * - When all cases are resolved, returns `all_resolved` so the active Map stays clean.
  */
-function computeRiskFocusNodeIds(
+function computeRiskFocus(
   nodes: readonly FraudEntityGraphNode[],
   edges: readonly FraudEntityGraphEdge[]
-): Set<string> | null {
-  const riskyCaseIds = new Set<string>();
-  const hubIds = new Set<string>();
+): RiskFocusResult {
+  const activeCaseIds = new Set<string>();
+  const activeRiskyCaseIds = new Set<string>();
+  const activeHubIds = new Set<string>();
 
   for (const node of nodes) {
     if (node.data.kind === "case") {
-      if (node.data.verdict !== "ALLOW") riskyCaseIds.add(node.id);
+      if (node.data.status !== "resolved") {
+        activeCaseIds.add(node.id);
+        if (node.data.verdict !== "ALLOW") {
+          activeRiskyCaseIds.add(node.id);
+        }
+      }
     } else if (node.data.isHub) {
-      hubIds.add(node.id);
+      activeHubIds.add(node.id);
     }
   }
 
-  if (riskyCaseIds.size === 0 && hubIds.size === 0) {
-    return null;
+  if (activeRiskyCaseIds.size > 0 || activeHubIds.size > 0) {
+    const nodeIds = new Set<string>([...activeRiskyCaseIds, ...activeHubIds]);
+    for (const edge of edges) {
+      if (activeRiskyCaseIds.has(edge.source)) {
+        nodeIds.add(edge.target);
+      }
+      if (activeHubIds.has(edge.target) && activeCaseIds.has(edge.source)) {
+        nodeIds.add(edge.source);
+      }
+    }
+    return { kind: "risky", nodeIds };
   }
 
-  const visible = new Set<string>([...riskyCaseIds, ...hubIds]);
-  for (const edge of edges) {
-    if (riskyCaseIds.has(edge.source)) visible.add(edge.target);
-    if (hubIds.has(edge.target)) visible.add(edge.source);
+  if (activeCaseIds.size > 0) {
+    const nodeIds = new Set<string>(activeCaseIds);
+    for (const edge of edges) {
+      if (activeCaseIds.has(edge.source)) {
+        nodeIds.add(edge.target);
+      }
+    }
+    return { kind: "all_safe_active", nodeIds };
   }
-  return visible;
+
+  return { kind: "all_resolved", nodeIds: new Set<string>() };
 }
 
 const CaseGraphNode = memo(function CaseGraphNode({
   data,
   selected,
 }: NodeProps<CaseFlowNode>) {
+  const { t } = useLocale();
   const accent = VERDICT_ACCENT[data.verdict];
+  const isResolved = data.status === "resolved";
 
   return (
     <div
       title={data.summary}
       className={`relative w-[228px] rounded-xl border bg-white py-2 pr-2.5 pl-3.5 text-left shadow-sm transition-shadow ${
+        isResolved ? "opacity-70" : ""
+      } ${
         selected
           ? "border-slate-900 ring-2 ring-slate-900/15"
           : "border-slate-200"
@@ -194,6 +277,11 @@ const CaseGraphNode = memo(function CaseGraphNode({
         <span className="text-xs font-bold text-slate-900 tabular-nums">
           {data.riskScore}
         </span>
+        {isResolved && (
+          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[9px] leading-none font-semibold text-slate-600 ring-1 ring-slate-200">
+            {t.workspace.graphCaseResolvedPill}
+          </span>
+        )}
         <span className="ml-auto text-[10px] font-semibold text-slate-500 tabular-nums">
           #{data.shortId}
         </span>
@@ -218,6 +306,7 @@ const IocGraphNode = memo(function IocGraphNode({
   const { t } = useLocale();
   const typeLabel =
     t.workspace.graphEntityTypeLabels[data.entityType] ?? data.entityType;
+  const badgeCount = data.displayDegree ?? data.activeDegree ?? data.degree;
 
   return (
     <div
@@ -259,12 +348,126 @@ const IocGraphNode = memo(function IocGraphNode({
       </span>
       {data.isHub && (
         <span className="absolute -top-2.5 right-3 rounded-full bg-[#d82d8b] px-2 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap text-white shadow-sm">
-          {t.workspace.graphNodeHubBadge.replace("{count}", String(data.degree))}
+          {t.workspace.graphNodeHubBadge.replace("{count}", String(badgeCount))}
         </span>
       )}
     </div>
   );
 });
+
+function CampaignClusterCard({
+  campaign,
+  matchedRule,
+  isBriefLoading,
+  isBriefReviewed,
+  isResolvingCampaign,
+  onBacktest,
+  onBrief,
+  onResolve,
+}: {
+  campaign: FraudCampaignCluster;
+  matchedRule: WorkspaceRuleItem | null;
+  isBriefLoading: boolean;
+  isBriefReviewed: boolean;
+  isResolvingCampaign: boolean;
+  onBacktest: () => void;
+  onBrief: () => void;
+  onResolve: () => void;
+}) {
+  const { t } = useLocale();
+  const isMitigated = matchedRule !== null;
+
+  return (
+    <div
+      className={`flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border bg-white px-2.5 py-2 text-xs shadow-2xs sm:w-auto sm:py-1.5 ${
+        isMitigated ? "border-emerald-200" : "border-amber-300"
+      }`}
+    >
+      <span
+        className={`font-mono font-bold ${
+          isMitigated ? "text-emerald-900" : "text-amber-900"
+        }`}
+      >
+        {campaign.id}
+      </span>
+      <span className="font-mono text-slate-700 tabular-nums">
+        {campaign.caseCount} {t.workspace.graphCampaignCasesLabel} ·{" "}
+        {t.workspace.graphCampaignAvgScoreLabel}: {campaign.avgRiskScore}
+      </span>
+      <span className="min-w-0 font-mono font-semibold break-all text-slate-900">
+        {t.workspace.graphCampaignPivotLabel}: {campaign.pivotIoc.entityDisplay}
+      </span>
+      {matchedRule && (
+        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-emerald-800">
+          <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          <span>
+            {t.workspace.graphCampaignBlockedBadge.replace(
+              "{action}",
+              matchedRule.action
+            )}
+          </span>
+        </span>
+      )}
+      <div className="flex w-full flex-wrap gap-1.5 sm:w-auto">
+        {!isMitigated && (
+          <button
+            type="button"
+            onClick={onBacktest}
+            className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-md bg-[#D82D8B] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white transition hover:bg-[#A50064] sm:min-h-0 sm:flex-none"
+          >
+            <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
+            <span>{t.workspace.graphCampaignBacktestBtn}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          disabled={isBriefLoading}
+          onClick={onBrief}
+          className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-md border px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap transition disabled:opacity-60 sm:min-h-0 sm:flex-none ${
+            isBriefReviewed
+              ? "border-emerald-300 bg-emerald-50 text-emerald-900 hover:bg-emerald-100"
+              : "border-amber-400 bg-amber-50 text-amber-950 hover:bg-amber-100"
+          }`}
+        >
+          {isBriefLoading ? (
+            <Loader2
+              className="h-3 w-3 shrink-0 animate-spin"
+              aria-hidden="true"
+            />
+          ) : isBriefReviewed ? (
+            <CheckCircle2
+              className="h-3 w-3 shrink-0 text-emerald-700"
+              aria-hidden="true"
+            />
+          ) : (
+            <Sparkles className="h-3 w-3 shrink-0" aria-hidden="true" />
+          )}
+          <span>{t.workspace.campaignBrief.triggerBtn}</span>
+        </button>
+        <button
+          type="button"
+          disabled={isResolvingCampaign}
+          onClick={onResolve}
+          className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 sm:min-h-0 sm:flex-none"
+        >
+          {isResolvingCampaign ? (
+            <Loader2
+              className="h-3 w-3 shrink-0 animate-spin"
+              aria-hidden="true"
+            />
+          ) : (
+            <CheckCircle2 className="h-3 w-3 shrink-0" aria-hidden="true" />
+          )}
+          <span>
+            {isResolvingCampaign
+              ? t.workspace.graphCampaignResolvingBtn
+              : t.workspace.graphCampaignResolveBtn}
+          </span>
+        </button>
+      </div>
+    </div>
+  );
+}
 
 // Declared at module scope so React Flow never re-mounts custom nodes between renders.
 const NODE_TYPES = {
@@ -274,16 +477,26 @@ const NODE_TYPES = {
 
 export function EntityGraphPanel({
   graph,
+  rules,
+  resolvingCaseId,
+  resolvingCampaignId,
   onSelectCaseForBacktest,
   onLoadIocIntoCustomBacktest,
+  onResolveCase,
+  onResolveCampaign,
 }: EntityGraphPanelProps) {
   const { locale, t } = useLocale();
   const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<GraphViewMode>("risky");
+  const [showMitigatedCampaigns, setShowMitigatedCampaigns] = useState(false);
+  const [briefedCampaignKeys, setBriefedCampaignKeys] = useState<Set<string>>(
+    () => new Set()
+  );
   const [briefDrawerOpen, setBriefDrawerOpen] = useState(false);
   const [activeBriefCampaign, setActiveBriefCampaign] = useState<{
     id: string;
     caseIds: string[];
+    pivotKey: string;
   } | null>(null);
   const [briefResult, setBriefResult] = useState<CampaignBriefResult | null>(
     null
@@ -293,12 +506,13 @@ export function EntityGraphPanel({
   const briefReqSeqRef = useRef(0);
 
   const requestCampaignBrief = useCallback(
-    async (campaign: { id: string; caseIds: string[] }) => {
+    async (campaign: { id: string; caseIds: string[]; pivotKey: string }) => {
       const seq = briefReqSeqRef.current + 1;
       briefReqSeqRef.current = seq;
       setActiveBriefCampaign({
         id: campaign.id,
         caseIds: [...campaign.caseIds],
+        pivotKey: campaign.pivotKey,
       });
       setBriefDrawerOpen(true);
       setIsBriefLoading(true);
@@ -343,6 +557,12 @@ export function EntityGraphPanel({
         };
         if (briefReqSeqRef.current !== seq) return;
         setBriefResult(payload);
+        setBriefedCampaignKeys((prev) => {
+          if (prev.has(campaign.pivotKey)) return prev;
+          const next = new Set(prev);
+          next.add(campaign.pivotKey);
+          return next;
+        });
       } catch {
         if (briefReqSeqRef.current !== seq) return;
         setBriefError(t.workspace.campaignBrief.errorGeneric);
@@ -362,20 +582,42 @@ export function EntityGraphPanel({
     ]
   );
 
-  const riskFocusIds = useMemo(
-    () => computeRiskFocusNodeIds(graph.nodes, graph.edges),
+  const { pendingCampaigns, mitigatedCampaigns } = useMemo(() => {
+    const pending: Array<{ campaign: FraudCampaignCluster }> = [];
+    const mitigated: Array<{
+      campaign: FraudCampaignCluster;
+      matchedRule: WorkspaceRuleItem;
+    }> = [];
+    for (const campaign of graph.campaigns) {
+      const matchedRule = findMatchingActiveRule(campaign.pivotIoc, rules);
+      if (matchedRule) {
+        mitigated.push({ campaign, matchedRule });
+      } else {
+        pending.push({ campaign });
+      }
+    }
+    return { pendingCampaigns: pending, mitigatedCampaigns: mitigated };
+  }, [graph.campaigns, rules]);
+
+  const riskFocus = useMemo(
+    () => computeRiskFocus(graph.nodes, graph.edges),
     [graph.nodes, graph.edges]
   );
-  const isRiskFocusActive = viewMode === "risky" && riskFocusIds !== null;
   const showAllSafeHint =
-    viewMode === "risky" && riskFocusIds === null && graph.nodes.length > 0;
+    viewMode === "risky" &&
+    riskFocus.kind === "all_safe_active" &&
+    graph.nodes.length > 0;
+  const showAllResolvedEmpty =
+    viewMode === "risky" &&
+    riskFocus.kind === "all_resolved" &&
+    graph.nodes.length > 0;
 
   const visibleGraphNodes = useMemo(
     () =>
-      isRiskFocusActive && riskFocusIds
-        ? graph.nodes.filter((node) => riskFocusIds.has(node.id))
+      viewMode === "risky"
+        ? graph.nodes.filter((node) => riskFocus.nodeIds.has(node.id))
         : graph.nodes,
-    [graph.nodes, isRiskFocusActive, riskFocusIds]
+    [graph.nodes, viewMode, riskFocus]
   );
 
   const visibleNodeIds = useMemo(
@@ -391,6 +633,14 @@ export function EntityGraphPanel({
       ),
     [graph.edges, visibleNodeIds]
   );
+
+  const visibleEdgeCountByTarget = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const edge of visibleGraphEdges) {
+      counts.set(edge.target, (counts.get(edge.target) ?? 0) + 1);
+    }
+    return counts;
+  }, [visibleGraphEdges]);
 
   const hubNodeIds = useMemo(() => {
     const ids = new Set<string>();
@@ -453,7 +703,15 @@ export function EntityGraphPanel({
         if (node.data.kind === "case") {
           result.push({ ...base, type: "caseNode", data: node.data });
         } else {
-          result.push({ ...base, type: "iocNode", data: node.data });
+          result.push({
+            ...base,
+            type: "iocNode",
+            data: {
+              ...node.data,
+              displayDegree:
+                visibleEdgeCountByTarget.get(node.id) ?? node.data.activeDegree,
+            },
+          });
         }
       });
     };
@@ -462,7 +720,12 @@ export function EntityGraphPanel({
     placeColumn(hubColumn, COLUMN_X.hub);
     placeColumn(leafColumn, COLUMN_X.leaf);
     return result;
-  }, [visibleGraphNodes, focusNodeIds, activeSelectedId]);
+  }, [
+    visibleGraphNodes,
+    focusNodeIds,
+    activeSelectedId,
+    visibleEdgeCountByTarget,
+  ]);
 
   const flowEdges = useMemo<FlowEdge[]>(() => {
     return visibleGraphEdges.map((edge) => {
@@ -550,79 +813,115 @@ export function EntityGraphPanel({
         </div>
       </div>
 
-      {graph.campaigns.length > 0 && (
+      {pendingCampaigns.length > 0 && (
         <div className="mt-3 min-w-0 rounded-xl border border-amber-200 bg-amber-50/70 p-2.5 sm:p-3">
           <p className="text-[11px] font-bold tracking-wide text-amber-900 uppercase">
-            {t.workspace.graphCampaignsHeading} ({graph.campaigns.length})
+            {t.workspace.graphCampaignsHeading} ({pendingCampaigns.length})
           </p>
           <div className="mt-2 flex min-w-0 flex-wrap gap-2">
-            {graph.campaigns.map((campaign) => {
+            {pendingCampaigns.map(({ campaign }) => {
               const { patternType: pType, patternValue: pValue } =
                 mapIocToRulePattern(campaign.pivotIoc);
-              const isThisBriefLoading =
-                isBriefLoading && activeBriefCampaign?.id === campaign.id;
+              const pivotKey = `${campaign.pivotIoc.entityType}:${campaign.pivotIoc.entityKey}`;
 
               return (
-                <div
+                <CampaignClusterCard
                   key={campaign.id}
-                  className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 rounded-lg border border-amber-300 bg-white px-2.5 py-2 text-xs shadow-2xs sm:w-auto sm:py-1.5"
-                >
-                  <span className="font-mono font-bold text-amber-900">
-                    {campaign.id}
-                  </span>
-                  <span className="font-mono text-slate-700 tabular-nums">
-                    {campaign.caseCount} {t.workspace.graphCampaignCasesLabel} ·{" "}
-                    {t.workspace.graphCampaignAvgScoreLabel}:{" "}
-                    {campaign.avgRiskScore}
-                  </span>
-                  <span className="min-w-0 font-mono font-semibold break-all text-slate-900">
-                    {t.workspace.graphCampaignPivotLabel}:{" "}
-                    {campaign.pivotIoc.entityDisplay}
-                  </span>
-                  <div className="flex w-full flex-wrap gap-1.5 sm:w-auto">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onLoadIocIntoCustomBacktest({
-                          patternType: pType,
-                          patternValue: pValue,
-                          name: `Block ${campaign.id} pivot ${campaign.pivotIoc.entityDisplay}`,
-                        })
-                      }
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-md bg-[#D82D8B] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white transition hover:bg-[#A50064] sm:min-h-0 sm:flex-none"
-                    >
-                      <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
-                      <span>{t.workspace.graphCampaignBacktestBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isThisBriefLoading}
-                      onClick={() =>
-                        void requestCampaignBrief({
-                          id: campaign.id,
-                          caseIds: campaign.caseIds,
-                        })
-                      }
-                      className="inline-flex min-h-[40px] flex-1 items-center justify-center gap-1 rounded-md border border-amber-400 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-amber-950 transition hover:bg-amber-100 disabled:opacity-60 sm:min-h-0 sm:flex-none"
-                    >
-                      {isThisBriefLoading ? (
-                        <Loader2
-                          className="h-3 w-3 shrink-0 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Sparkles
-                          className="h-3 w-3 shrink-0"
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span>{t.workspace.campaignBrief.triggerBtn}</span>
-                    </button>
-                  </div>
-                </div>
+                  campaign={campaign}
+                  matchedRule={null}
+                  isBriefLoading={
+                    isBriefLoading && activeBriefCampaign?.id === campaign.id
+                  }
+                  isBriefReviewed={briefedCampaignKeys.has(pivotKey)}
+                  isResolvingCampaign={resolvingCampaignId === campaign.id}
+                  onBacktest={() =>
+                    onLoadIocIntoCustomBacktest({
+                      patternType: pType,
+                      patternValue: pValue,
+                      name: `Block ${campaign.id} pivot ${campaign.pivotIoc.entityDisplay}`,
+                    })
+                  }
+                  onBrief={() =>
+                    void requestCampaignBrief({
+                      id: campaign.id,
+                      caseIds: campaign.caseIds,
+                      pivotKey,
+                    })
+                  }
+                  onResolve={() =>
+                    onResolveCampaign(campaign.id, campaign.caseIds)
+                  }
+                />
               );
             })}
           </div>
+        </div>
+      )}
+
+      {mitigatedCampaigns.length > 0 && (
+        <div className="mt-3 min-w-0 rounded-xl border border-emerald-200 bg-emerald-50/70 p-2.5 sm:p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-emerald-900">
+              <CheckCircle2
+                className="h-4 w-4 shrink-0 text-emerald-700"
+                aria-hidden="true"
+              />
+              <span className="break-words">
+                {t.workspace.graphCampaignMitigatedSummary.replace(
+                  "{count}",
+                  String(mitigatedCampaigns.length)
+                )}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowMitigatedCampaigns((prev) => !prev)}
+              aria-expanded={showMitigatedCampaigns}
+              className="inline-flex min-h-[32px] items-center gap-1 rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-emerald-900 transition hover:bg-emerald-50 sm:min-h-0"
+            >
+              <span>
+                {showMitigatedCampaigns
+                  ? t.workspace.graphCampaignMitigatedHide
+                  : t.workspace.graphCampaignMitigatedShow}
+              </span>
+              {showMitigatedCampaigns ? (
+                <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+            </button>
+          </div>
+          {showMitigatedCampaigns && (
+            <div className="mt-2 flex min-w-0 flex-wrap gap-2">
+              {mitigatedCampaigns.map(({ campaign, matchedRule }) => {
+                const pivotKey = `${campaign.pivotIoc.entityType}:${campaign.pivotIoc.entityKey}`;
+
+                return (
+                  <CampaignClusterCard
+                    key={campaign.id}
+                    campaign={campaign}
+                    matchedRule={matchedRule}
+                    isBriefLoading={
+                      isBriefLoading && activeBriefCampaign?.id === campaign.id
+                    }
+                    isBriefReviewed={briefedCampaignKeys.has(pivotKey)}
+                    isResolvingCampaign={resolvingCampaignId === campaign.id}
+                    onBacktest={() => {}}
+                    onBrief={() =>
+                      void requestCampaignBrief({
+                        id: campaign.id,
+                        caseIds: campaign.caseIds,
+                        pivotKey,
+                      })
+                    }
+                    onResolve={() =>
+                      onResolveCampaign(campaign.id, campaign.caseIds)
+                    }
+                  />
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
@@ -677,26 +976,45 @@ export function EntityGraphPanel({
                 </p>
               )}
 
-              <div className="h-[280px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:h-[380px] lg:h-[480px]">
-                <ReactFlow<GraphFlowNode, FlowEdge>
-                  key={isRiskFocusActive ? "risky" : "all"}
-                  forceColorMode="light"
-                  nodes={flowNodes}
-                  edges={flowEdges}
-                  nodeTypes={NODE_TYPES}
-                  onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
-                  onPaneClick={() => setSelectedNodeId(null)}
-                  fitView
-                  fitViewOptions={FIT_VIEW_OPTIONS}
-                  minZoom={0.1}
-                  nodesDraggable={false}
-                  nodesConnectable={false}
-                  elementsSelectable={true}
-                >
-                  <Background color="#cbd5e1" gap={18} />
-                  <Controls />
-                </ReactFlow>
-              </div>
+              {showAllResolvedEmpty ? (
+                <div className="flex h-[280px] flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/40 p-6 text-center text-xs text-slate-700 sm:h-[380px] lg:h-[480px]">
+                  <CheckCircle2
+                    className="h-7 w-7 text-emerald-600"
+                    aria-hidden="true"
+                  />
+                  <p className="max-w-md leading-5 font-medium">
+                    {t.workspace.graphFilterAllResolvedHint}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("all")}
+                    className="inline-flex min-h-[38px] items-center rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-slate-50 sm:min-h-0"
+                  >
+                    {t.workspace.graphFilterSwitchAllBtn}
+                  </button>
+                </div>
+              ) : (
+                <div className="h-[280px] w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-50 sm:h-[380px] lg:h-[480px]">
+                  <ReactFlow<GraphFlowNode, FlowEdge>
+                    key={`${viewMode}-${riskFocus.kind}`}
+                    forceColorMode="light"
+                    nodes={flowNodes}
+                    edges={flowEdges}
+                    nodeTypes={NODE_TYPES}
+                    onNodeClick={(_event, node) => setSelectedNodeId(node.id)}
+                    onPaneClick={() => setSelectedNodeId(null)}
+                    fitView
+                    fitViewOptions={FIT_VIEW_OPTIONS}
+                    minZoom={0.1}
+                    nodesDraggable={false}
+                    nodesConnectable={false}
+                    elementsSelectable={true}
+                  >
+                    <Background color="#cbd5e1" gap={18} />
+                    <Controls />
+                  </ReactFlow>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -718,6 +1036,11 @@ export function EntityGraphPanel({
                   {t.workspace.graphInspectorCaseTitle}
                 </span>
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span
+                    className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${CASE_STATUS_BADGE_STYLE[selectedGraphNode.data.status]}`}
+                  >
+                    {t.workspace.queueStatusLabels[selectedGraphNode.data.status]}
+                  </span>
                   <span className="font-mono font-bold text-slate-700">
                     #{selectedGraphNode.data.shortId}
                   </span>
@@ -742,6 +1065,37 @@ export function EntityGraphPanel({
                 <Play className="h-3 w-3 shrink-0" aria-hidden="true" />
                 <span>{t.workspace.graphInspectorProposeBtn}</span>
               </button>
+              {selectedGraphNode.data.status !== "resolved" && (
+                <button
+                  type="button"
+                  disabled={
+                    resolvingCaseId === selectedGraphNode.data.caseId
+                  }
+                  onClick={() => {
+                    if (selectedGraphNode.data.kind === "case") {
+                      onResolveCase(selectedGraphNode.data.caseId);
+                    }
+                  }}
+                  className="inline-flex min-h-[40px] w-full items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 disabled:opacity-60"
+                >
+                  {resolvingCaseId === selectedGraphNode.data.caseId ? (
+                    <Loader2
+                      className="h-3 w-3 shrink-0 animate-spin"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <CheckCircle2
+                      className="h-3 w-3 shrink-0"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {resolvingCaseId === selectedGraphNode.data.caseId
+                      ? t.workspace.graphInspectorResolvingBtn
+                      : t.workspace.graphInspectorResolveBtn}
+                  </span>
+                </button>
+              )}
             </div>
           ) : (
             <div className="mt-2.5 space-y-2.5">

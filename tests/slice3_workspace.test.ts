@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POST as analyzePost } from "@/app/api/analyze/route";
 import { POST as escalatePost } from "@/app/api/cases/[id]/escalate/route";
 import { POST as resolveCasePost } from "@/app/api/workspace/cases/[id]/resolve/route";
+import { POST as resolveBatchPost } from "@/app/api/workspace/cases/resolve-batch/route";
 import { GET as overviewGet } from "@/app/api/workspace/overview/route";
 import { POST as approveRulePost } from "@/app/api/workspace/rules/approve/route";
 import { POST as backtestRulePost } from "@/app/api/workspace/rules/backtest/route";
@@ -273,6 +274,17 @@ vi.mock("@/lib/db/queries", () => {
         status: "resolved" as const,
         alreadyResolved,
       };
+    }),
+    resolveScanCasesBatch: vi.fn(async (caseIds: readonly string[]) => {
+      const resolvedIds: string[] = [];
+      for (const caseId of new Set(caseIds)) {
+        const existing = inMemoryStore.cases.get(caseId);
+        if (existing && existing.status !== "resolved") {
+          existing.status = "resolved";
+          resolvedIds.push(caseId);
+        }
+      }
+      return { resolvedIds, resolvedCount: resolvedIds.length };
     }),
     recordOpsAuditLog: vi.fn(async (params) => {
       inMemoryStore.auditLogs.push({
@@ -1402,6 +1414,40 @@ describe("Slice 4A.2 — Weighted Fraud Ring / BFS Campaign Clustering", () => {
         degree: 3,
       },
     });
+
+    // 4. Resolving 2 of the 3 linked cases drops activeDegree to 1 -> isHub=false, hubCount=0, campaigns=[], while keeping historical nodes
+    const partialResolvedGraph = buildFraudEntityGraph(
+      campaignCases.map((c, idx) =>
+        idx < 2 ? { ...c, status: "resolved" as const } : c
+      )
+    );
+    expect(partialResolvedGraph.totalCaseNodes).toBe(3);
+    expect(partialResolvedGraph.hubCount).toBe(0);
+    expect(partialResolvedGraph.campaigns).toEqual([]);
+    const formerHub = partialResolvedGraph.nodes.find(
+      (n) => n.data.kind === "ioc" && n.data.entityKey === muleAccKey
+    );
+    expect(formerHub?.data.kind).toBe("ioc");
+    if (formerHub?.data.kind === "ioc") {
+      expect(formerHub.data.isHub).toBe(false);
+      expect(formerHub.data.activeDegree).toBe(1);
+      expect(formerHub.data.degree).toBe(3);
+    }
+
+    // 5. Resolving all linked cases yields activeDegree === 0, hubCount === 0, campaigns === []
+    const allResolvedGraph = buildFraudEntityGraph(
+      campaignCases.map((c) => ({ ...c, status: "resolved" as const }))
+    );
+    expect(allResolvedGraph.totalCaseNodes).toBe(3);
+    expect(allResolvedGraph.hubCount).toBe(0);
+    expect(allResolvedGraph.campaigns).toEqual([]);
+    const resolvedHub = allResolvedGraph.nodes.find(
+      (n) => n.data.kind === "ioc" && n.data.entityKey === muleAccKey
+    );
+    if (resolvedHub?.data.kind === "ioc") {
+      expect(resolvedHub.data.isHub).toBe(false);
+      expect(resolvedHub.data.activeDegree).toBe(0);
+    }
   });
 });
 
@@ -1588,5 +1634,143 @@ describe("Slice 4B.2 — Multi-Passcode & Ops Login Audit Trail", () => {
       if (prevNodeEnv === undefined) delete envMap.NODE_ENV;
       else envMap.NODE_ENV = prevNodeEnv;
     }
+  });
+});
+
+describe("Slice 5F — Batch Campaign Case Resolution Endpoint & Graph Sync", () => {
+  it("enforces Origin CSRF (403), session auth (401), schema validation (400), resolves multi-case campaign cleanly, and clears graph campaigns on overview", async () => {
+    const validUuid1 = "77777777-7777-4777-8777-000000000001";
+    const validUuid2 = "77777777-7777-4777-8777-000000000002";
+
+    // 403 Cross-Origin CSRF
+    expect(
+      (
+        await resolveBatchPost(
+          new Request("https://tinpay.vercel.app/api/workspace/cases/resolve-batch", {
+            method: "POST",
+            headers: {
+              host: "tinpay.vercel.app",
+              origin: "https://evil.example",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({ caseIds: [validUuid1] }),
+          })
+        )
+      ).status
+    ).toBe(403);
+
+    // 401 Unauthenticated
+    expect(
+      (
+        await resolveBatchPost(
+          new Request("http://localhost/api/workspace/cases/resolve-batch", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ caseIds: [validUuid1] }),
+          })
+        )
+      ).status
+    ).toBe(401);
+
+    const signInRes = await sessionPost(
+      new Request("http://localhost/api/workspace/session", {
+        method: "POST",
+        headers: { "x-real-ip": "198.51.100.250" },
+      })
+    );
+    expect(signInRes.status).toBe(200);
+    const cookie = extractCookieValue(signInRes.headers.get("set-cookie"));
+
+    // 400 Invalid UUIDs / empty list
+    expect(
+      (
+        await resolveBatchPost(
+          new Request("http://localhost/api/workspace/cases/resolve-batch", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              cookie,
+              "x-real-ip": "198.51.100.250",
+            },
+            body: JSON.stringify({ caseIds: ["not-a-uuid"] }),
+          })
+        )
+      ).status
+    ).toBe(400);
+
+    const sharedDomain = "shipper-huythe-batch.top";
+    const domainKey = computeIocKey("domain", sharedDomain);
+    const dummyTier1 = evaluateTier1Scan({ text: "test" });
+
+    inMemoryStore.cases.set(validUuid1, {
+      id: validUuid1,
+      maskedInputSummary: "Ca 1 dinh link gia shipper",
+      riskScore: 86,
+      verdict: "BLOCK",
+      fallbackMode: "none",
+      evidenceBundle: dummyTier1.evidenceBundle,
+      status: "escalated",
+      createdAt: new Date("2026-12-03T10:00:00Z"),
+      iocs: [
+        { entityType: "domain", entityKey: domainKey, entityDisplay: sharedDomain },
+      ],
+    });
+    inMemoryStore.cases.set(validUuid2, {
+      id: validUuid2,
+      maskedInputSummary: "Ca 2 cung link gia shipper",
+      riskScore: 82,
+      verdict: "BLOCK",
+      fallbackMode: "none",
+      evidenceBundle: dummyTier1.evidenceBundle,
+      status: "open",
+      createdAt: new Date("2026-12-03T10:05:00Z"),
+      iocs: [
+        { entityType: "domain", entityKey: domainKey, entityDisplay: sharedDomain },
+      ],
+    });
+
+    const beforeOverview = (await (
+      await overviewGet(
+        new Request("http://localhost/api/workspace/overview", {
+          headers: { cookie, "x-real-ip": "198.51.100.250" },
+        })
+      )
+    ).json()) as { graph: { hubCount: number; campaigns: unknown[] } };
+    expect(beforeOverview.graph.hubCount).toBe(1);
+    expect(beforeOverview.graph.campaigns).toHaveLength(1);
+
+    // Resolve the campaign cluster atomically
+    const resolveRes = await resolveBatchPost(
+      new Request("http://localhost/api/workspace/cases/resolve-batch", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          cookie,
+          "x-real-ip": "198.51.100.250",
+        },
+        body: JSON.stringify({ caseIds: [validUuid1, validUuid2, validUuid1] }),
+      })
+    );
+    expect(resolveRes.status).toBe(200);
+    const resolveBody = (await resolveRes.json()) as {
+      ok: boolean;
+      resolvedCount: number;
+      resolvedIds: string[];
+    };
+    expect(resolveBody).toEqual({
+      ok: true,
+      resolvedCount: 2,
+      resolvedIds: [validUuid1, validUuid2],
+    });
+
+    const afterOverview = (await (
+      await overviewGet(
+        new Request("http://localhost/api/workspace/overview", {
+          headers: { cookie, "x-real-ip": "198.51.100.250" },
+        })
+      )
+    ).json()) as { graph: { hubCount: number; campaigns: unknown[] } };
+    expect(afterOverview.graph.hubCount).toBe(0);
+    expect(afterOverview.graph.campaigns).toEqual([]);
   });
 });

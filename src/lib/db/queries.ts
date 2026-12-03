@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 import type { HistoricalTransactionInput } from "@/lib/core/backtest";
 import type {
   WorkspaceCaseWithIocs,
@@ -658,6 +658,44 @@ export async function resolveScanCase(
     caseId: updated.id,
     status: "resolved",
     alreadyResolved: false,
+  };
+}
+
+export interface ResolveScanCasesBatchResult {
+  resolvedIds: string[];
+  resolvedCount: number;
+}
+
+/**
+ * Atomically resolves up to 20 scan cases in a single SQL UPDATE (Neon HTTP safe, no .transaction()).
+ */
+export async function resolveScanCasesBatch(
+  caseIds: readonly string[],
+  db: AppDb = getDb()
+): Promise<ResolveScanCasesBatchResult> {
+  const uniqueIds: string[] = [];
+  const seen = new Set<string>();
+  for (const rawId of caseIds) {
+    if (!seen.has(rawId)) {
+      seen.add(rawId);
+      uniqueIds.push(rawId);
+      if (uniqueIds.length >= 20) break;
+    }
+  }
+
+  if (uniqueIds.length === 0) {
+    return { resolvedIds: [], resolvedCount: 0 };
+  }
+
+  const rows = await db
+    .update(scanCases)
+    .set({ status: "resolved" })
+    .where(and(inArray(scanCases.id, uniqueIds), ne(scanCases.status, "resolved")))
+    .returning();
+
+  return {
+    resolvedIds: rows.map((row) => row.id),
+    resolvedCount: rows.length,
   };
 }
 

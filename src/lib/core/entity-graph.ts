@@ -46,6 +46,7 @@ export type FraudIocNodeData = {
   entityDisplay: string;
   label: string;
   degree: number;
+  activeDegree: number;
   isHub: boolean;
   isHighPrecision: boolean;
   precisionWeight: number;
@@ -184,7 +185,7 @@ function buildSemanticClusters(
 ): FraudSemanticCluster[] {
   const vectorCases: Array<{ id: string; vec: number[] }> = [];
   for (const scanCase of prioritizedCases) {
-    if (scanCase.verdict === "ALLOW") {
+    if (scanCase.status === "resolved" || scanCase.verdict === "ALLOW") {
       continue;
     }
     const vec = scanCase.evidenceBundle.semanticVector256;
@@ -316,6 +317,8 @@ export function buildFraudEntityGraph(
     precisionWeight: number;
     linkedCaseIds: string[];
     linkedCaseSet: Set<string>;
+    activeLinkedCaseIds: string[];
+    activeLinkedCaseSet: Set<string>;
   }
 
   const iocMap = new Map<string, AggregatedIoc>();
@@ -323,6 +326,7 @@ export function buildFraudEntityGraph(
   const edgeSeen = new Set<string>();
 
   for (const scanCase of prioritizedCases) {
+    const isUnresolved = scanCase.status !== "resolved";
     for (const ioc of scanCase.iocs) {
       const compositeKey = `${ioc.entityType}:${ioc.entityKey}`;
       const safeDisplay = truncateSafe(ioc.entityDisplay, 64);
@@ -339,6 +343,8 @@ export function buildFraudEntityGraph(
           precisionWeight: isHighPrecision ? 1.0 : 0.25,
           linkedCaseIds: [],
           linkedCaseSet: new Set<string>(),
+          activeLinkedCaseIds: [],
+          activeLinkedCaseSet: new Set<string>(),
         };
         iocMap.set(compositeKey, agg);
       }
@@ -346,6 +352,11 @@ export function buildFraudEntityGraph(
       if (!agg.linkedCaseSet.has(scanCase.id)) {
         agg.linkedCaseSet.add(scanCase.id);
         agg.linkedCaseIds.push(scanCase.id);
+      }
+
+      if (isUnresolved && !agg.activeLinkedCaseSet.has(scanCase.id)) {
+        agg.activeLinkedCaseSet.add(scanCase.id);
+        agg.activeLinkedCaseIds.push(scanCase.id);
       }
 
       const edgeKey = `${scanCase.id}->${compositeKey}`;
@@ -358,11 +369,16 @@ export function buildFraudEntityGraph(
 
   const sortedIocs = Array.from(iocMap.values())
     .sort((a, b) => {
-      const aQualifiesHub = a.isHighPrecision && a.linkedCaseIds.length >= 2 ? 1 : 0;
-      const bQualifiesHub = b.isHighPrecision && b.linkedCaseIds.length >= 2 ? 1 : 0;
+      const aQualifiesHub =
+        a.isHighPrecision && a.activeLinkedCaseIds.length >= 2 ? 1 : 0;
+      const bQualifiesHub =
+        b.isHighPrecision && b.activeLinkedCaseIds.length >= 2 ? 1 : 0;
       if (bQualifiesHub !== aQualifiesHub) {
         return bQualifiesHub - aQualifiesHub;
       }
+      const activeDegreeDiff =
+        b.activeLinkedCaseIds.length - a.activeLinkedCaseIds.length;
+      if (activeDegreeDiff !== 0) return activeDegreeDiff;
       const degreeDiff = b.linkedCaseIds.length - a.linkedCaseIds.length;
       if (degreeDiff !== 0) return degreeDiff;
       return a.compositeKey.localeCompare(b.compositeKey);
@@ -370,12 +386,12 @@ export function buildFraudEntityGraph(
     .slice(0, maxIocs);
 
   const selectedIocKeys = new Set(sortedIocs.map((i) => i.compositeKey));
-  // Only High-Precision identity IOCs (bank_account, phone, domain) with degree >= 2 qualify as Fraud Hubs
+  // Only High-Precision identity IOCs (bank_account, phone, domain) with >= 2 active (unresolved) cases qualify as Fraud Hubs
   const hubIocs = sortedIocs.filter(
-    (i) => i.isHighPrecision && i.linkedCaseIds.length >= 2
+    (i) => i.isHighPrecision && i.activeLinkedCaseIds.length >= 2
   );
   const leafIocs = sortedIocs.filter(
-    (i) => !(i.isHighPrecision && i.linkedCaseIds.length >= 2)
+    (i) => !(i.isHighPrecision && i.activeLinkedCaseIds.length >= 2)
   );
 
   const nodes: FraudEntityGraphNode[] = [];
@@ -410,8 +426,9 @@ export function buildFraudEntityGraph(
         entityType: ioc.entityType,
         entityKey: ioc.entityKey,
         entityDisplay: ioc.entityDisplay,
-        label: `HUB (${ioc.linkedCaseIds.length}) · ${ioc.entityDisplay}`,
+        label: `HUB (${ioc.activeLinkedCaseIds.length}) · ${ioc.entityDisplay}`,
         degree: ioc.linkedCaseIds.length,
+        activeDegree: ioc.activeLinkedCaseIds.length,
         isHub: true,
         isHighPrecision: ioc.isHighPrecision,
         precisionWeight: ioc.precisionWeight,
@@ -432,6 +449,7 @@ export function buildFraudEntityGraph(
         entityDisplay: ioc.entityDisplay,
         label: ioc.entityDisplay,
         degree: ioc.linkedCaseIds.length,
+        activeDegree: ioc.activeLinkedCaseIds.length,
         isHub: false,
         isHighPrecision: ioc.isHighPrecision,
         precisionWeight: ioc.precisionWeight,
@@ -453,7 +471,7 @@ export function buildFraudEntityGraph(
       };
     });
 
-  // BFS Connected Components over risky cases (verdict !== "ALLOW") & High-Precision IOCs
+  // BFS Connected Components over unresolved risky cases (status !== "resolved" && verdict !== "ALLOW") & High-Precision IOCs
   const caseById = new Map(prioritizedCases.map((c) => [c.id, c]));
   const selectedIocMap = new Map(sortedIocs.map((i) => [i.compositeKey, i]));
   const riskyCaseToHighIocs = new Map<string, Set<string>>();
@@ -463,7 +481,12 @@ export function buildFraudEntityGraph(
     if (!selectedIocKeys.has(pair.compositeKey)) continue;
     const scanCase = caseById.get(pair.caseId);
     const ioc = selectedIocMap.get(pair.compositeKey);
-    if (!scanCase || scanCase.verdict === "ALLOW" || !ioc?.isHighPrecision) {
+    if (
+      !scanCase ||
+      scanCase.status === "resolved" ||
+      scanCase.verdict === "ALLOW" ||
+      !ioc?.isHighPrecision
+    ) {
       continue;
     }
 
