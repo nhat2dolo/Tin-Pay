@@ -40,6 +40,7 @@ vi.mock("@google/genai", () => ({
   GoogleGenAI: class MockGoogleGenAI {
     models = {
       generateContent: mockGenerateContent,
+      embedContent: vi.fn().mockResolvedValue({ embeddings: [] }),
     };
   },
   ThinkingLevel: {

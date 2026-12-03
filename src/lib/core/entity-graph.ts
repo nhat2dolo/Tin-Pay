@@ -85,6 +85,15 @@ export interface FraudCampaignCluster {
   pivotIoc: FraudCampaignPivotIoc;
 }
 
+export const SEMANTIC_CLUSTER_THRESHOLD = 0.82;
+
+export interface FraudSemanticCluster {
+  id: string;
+  caseIds: string[];
+  avgSimilarity: number;
+  avgRiskScore: number;
+}
+
 export interface FraudEntityGraphData {
   nodes: FraudEntityGraphNode[];
   edges: FraudEntityGraphEdge[];
@@ -92,6 +101,7 @@ export interface FraudEntityGraphData {
   totalCaseNodes: number;
   totalIocNodes: number;
   campaigns: FraudCampaignCluster[];
+  semanticClusters?: FraudSemanticCluster[];
 }
 
 const HIGH_PRECISION_IOC_TYPES = new Set<IocEntityType>([
@@ -124,6 +134,158 @@ function truncateSafe(value: string, maxChars: number): string {
   const clean = maskPiiText(value).replace(/\s+/g, " ").trim();
   if (clean.length <= maxChars) return clean;
   return `${clean.slice(0, maxChars - 1)}…`;
+}
+
+function isValidSemanticVector(vec: unknown): vec is number[] {
+  if (!Array.isArray(vec) || vec.length === 0) {
+    return false;
+  }
+  let normSq = 0;
+  for (let i = 0; i < vec.length; i += 1) {
+    const val = vec[i];
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      return false;
+    }
+    normSq += val * val;
+  }
+  return normSq > 0;
+}
+
+function cosineSimilarityVectors(
+  a: readonly number[],
+  b: readonly number[]
+): number {
+  if (a.length === 0 || a.length !== b.length) {
+    return 0;
+  }
+  let dot = 0;
+  let normASq = 0;
+  let normBSq = 0;
+  for (let i = 0; i < a.length; i += 1) {
+    const va = a[i] ?? 0;
+    const vb = b[i] ?? 0;
+    dot += va * vb;
+    normASq += va * va;
+    normBSq += vb * vb;
+  }
+  if (normASq <= 0 || normBSq <= 0) {
+    return 0;
+  }
+  const sim = dot / (Math.sqrt(normASq) * Math.sqrt(normBSq));
+  if (!Number.isFinite(sim)) {
+    return 0;
+  }
+  return Math.max(-1, Math.min(1, sim));
+}
+
+function buildSemanticClusters(
+  prioritizedCases: readonly WorkspaceCaseWithIocs[],
+  caseById: ReadonlyMap<string, WorkspaceCaseWithIocs>
+): FraudSemanticCluster[] {
+  const vectorCases: Array<{ id: string; vec: number[] }> = [];
+  for (const scanCase of prioritizedCases) {
+    if (scanCase.verdict === "ALLOW") {
+      continue;
+    }
+    const vec = scanCase.evidenceBundle.semanticVector256;
+    if (isValidSemanticVector(vec)) {
+      vectorCases.push({ id: scanCase.id, vec });
+    }
+  }
+
+  if (vectorCases.length < 2) {
+    return [];
+  }
+
+  const adj = new Map<string, Array<{ targetId: string; sim: number }>>();
+  for (let i = 0; i < vectorCases.length; i += 1) {
+    const a = vectorCases[i]!;
+    for (let j = i + 1; j < vectorCases.length; j += 1) {
+      const b = vectorCases[j]!;
+      if (a.vec.length !== b.vec.length) {
+        continue;
+      }
+      const sim = cosineSimilarityVectors(a.vec, b.vec);
+      if (sim >= SEMANTIC_CLUSTER_THRESHOLD) {
+        const listA = adj.get(a.id) ?? [];
+        listA.push({ targetId: b.id, sim });
+        adj.set(a.id, listA);
+
+        const listB = adj.get(b.id) ?? [];
+        listB.push({ targetId: a.id, sim });
+        adj.set(b.id, listB);
+      }
+    }
+  }
+
+  const visited = new Set<string>();
+  const rawSemanticClusters: Array<Omit<FraudSemanticCluster, "id">> = [];
+
+  for (const item of vectorCases) {
+    if (visited.has(item.id) || !adj.has(item.id)) {
+      continue;
+    }
+
+    const componentIds: string[] = [];
+    const queue: string[] = [item.id];
+    visited.add(item.id);
+    let edgeSimSum = 0;
+    let edgeCount = 0;
+    const countedEdges = new Set<string>();
+
+    while (queue.length > 0) {
+      const currentId = queue.shift()!;
+      componentIds.push(currentId);
+      for (const edge of adj.get(currentId) ?? []) {
+        const pairKey =
+          currentId < edge.targetId
+            ? `${currentId}|${edge.targetId}`
+            : `${edge.targetId}|${currentId}`;
+        if (!countedEdges.has(pairKey)) {
+          countedEdges.add(pairKey);
+          edgeSimSum += edge.sim;
+          edgeCount += 1;
+        }
+        if (!visited.has(edge.targetId)) {
+          visited.add(edge.targetId);
+          queue.push(edge.targetId);
+        }
+      }
+    }
+
+    if (componentIds.length < 2 || edgeCount === 0) {
+      continue;
+    }
+
+    const totalRisk = componentIds.reduce(
+      (sum, cid) => sum + (caseById.get(cid)?.riskScore ?? 0),
+      0
+    );
+
+    rawSemanticClusters.push({
+      caseIds: componentIds,
+      avgSimilarity: Math.round((edgeSimSum / edgeCount) * 10_000) / 10_000,
+      avgRiskScore: Math.round(totalRisk / componentIds.length),
+    });
+  }
+
+  return rawSemanticClusters
+    .sort((a, b) => {
+      if (b.caseIds.length !== a.caseIds.length) {
+        return b.caseIds.length - a.caseIds.length;
+      }
+      if (b.avgSimilarity !== a.avgSimilarity) {
+        return b.avgSimilarity - a.avgSimilarity;
+      }
+      if (b.avgRiskScore !== a.avgRiskScore) {
+        return b.avgRiskScore - a.avgRiskScore;
+      }
+      return (a.caseIds[0] ?? "").localeCompare(b.caseIds[0] ?? "");
+    })
+    .map((cluster, idx) => ({
+      id: `SEMANTIC-${idx + 1}`,
+      ...cluster,
+    }));
 }
 
 /**
@@ -412,6 +574,8 @@ export function buildFraudEntityGraph(
       ...cluster,
     }));
 
+  const semanticClusters = buildSemanticClusters(prioritizedCases, caseById);
+
   return {
     nodes,
     edges,
@@ -419,5 +583,6 @@ export function buildFraudEntityGraph(
     totalCaseNodes: prioritizedCases.length,
     totalIocNodes: sortedIocs.length,
     campaigns,
+    semanticClusters,
   };
 }

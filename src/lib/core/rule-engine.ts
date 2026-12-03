@@ -1303,3 +1303,78 @@ export function applyIocReputation(
     },
   };
 }
+
+export interface SemanticMatchFusionInput {
+  matches: ReadonlyArray<{
+    id: string;
+    group: string;
+    snippet: string;
+    similarity: number;
+  }>;
+  maxSimilarity: number;
+  weight: number;
+}
+
+/**
+ * Pure Tier 1 semantic script fusion over quantized Gemini embeddings:
+ * - Adds `SEMANTIC_SCAM_SCRIPT_MATCH` (`category: "semantic_match"`) fused via Noisy-OR.
+ * - Enforces hard ceiling `79` (`COOLING_OFF`) so semantic embedding alone never triggers `BLOCK`.
+ * - Enforces monotonic floor (`>= tier1.riskScore` and `>= tier1.verdict`) so Tier 1 is never weakened.
+ */
+export function applySemanticMatch(
+  tier1: Tier1ScanResult,
+  matchResult: SemanticMatchFusionInput | null | undefined
+): Tier1ScanResult {
+  if (
+    !matchResult ||
+    !Number.isFinite(matchResult.weight) ||
+    matchResult.weight <= 0 ||
+    matchResult.matches.length === 0
+  ) {
+    return tier1;
+  }
+
+  const effectiveWeight = Math.min(55, Math.max(0, Math.round(matchResult.weight)));
+  if (effectiveWeight <= 0) {
+    return tier1;
+  }
+
+  const topMatch = matchResult.matches[0]!;
+  const simPercent = Math.round(
+    Math.max(0, Math.min(1, matchResult.maxSimilarity)) * 100
+  );
+  const semanticSignal: EvidenceHeuristicSignalJson = {
+    code: "SEMANTIC_SCAM_SCRIPT_MATCH",
+    category: "semantic_match",
+    weight: effectiveWeight,
+    detail: `Semantic similarity ${simPercent}% to known ${topMatch.group} scam script (${topMatch.id})`,
+  };
+
+  const nextHeuristicSignals: EvidenceHeuristicSignalJson[] = [
+    ...tier1.evidenceBundle.heuristicSignals,
+    semanticSignal,
+  ];
+  const maxUrlScore = tier1.evidenceBundle.urls.reduce(
+    (max, item) => Math.max(max, item.riskScore),
+    0
+  );
+  const qrScore = reconstructQrScore(tier1.evidenceBundle);
+  const fusedScore = computeNoisyOrRiskScore([
+    maxUrlScore,
+    qrScore,
+    ...nextHeuristicSignals.map((sig) => sig.weight),
+  ]);
+
+  const nextScore = Math.max(tier1.riskScore, Math.min(fusedScore, 79));
+  const nextVerdict = maxVerdict(tier1.verdict, verdictFromScore(nextScore));
+
+  return {
+    ...tier1,
+    riskScore: nextScore,
+    verdict: nextVerdict,
+    evidenceBundle: {
+      ...tier1.evidenceBundle,
+      heuristicSignals: nextHeuristicSignals,
+    },
+  };
+}
