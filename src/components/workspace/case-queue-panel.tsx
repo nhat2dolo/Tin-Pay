@@ -106,9 +106,9 @@ export function CaseQueuePanel({
         </div>
       )}
 
-      {/* 1-Row Enterprise Filter & Search Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative min-w-[200px] flex-1">
+      {/* Filter & Search Toolbar (stacked on mobile, single row on sm+) */}
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[200px] sm:flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
@@ -119,20 +119,21 @@ export function CaseQueuePanel({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.workspace.queueSearchPlaceholder}
             aria-label={t.workspace.queueSearchPlaceholder}
-            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-2.5 pl-8 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none sm:py-1.5 sm:text-sm"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
-          <div className="flex flex-wrap gap-1">
+        <div className="flex w-full min-w-0 flex-col gap-1.5 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
+          <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1">
             {filterOptions.map((opt) => {
               const active = statusFilter === opt.key;
               return (
                 <button
                   key={opt.key}
                   type="button"
+                  aria-pressed={active}
                   onClick={() => setStatusFilter(opt.key)}
-                  className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                  className={`min-h-[40px] rounded-lg border px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition sm:min-h-0 ${
                     active
                       ? "border-[#D82D8B] bg-[#D82D8B] text-white"
                       : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -149,7 +150,7 @@ export function CaseQueuePanel({
             value={verdictFilter}
             onChange={(e) => setVerdictFilter(e.target.value as VerdictFilter)}
             aria-label={t.workspace.queueVerdictFilterAll}
-            className="rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-[11px] font-semibold text-slate-800 focus:border-slate-900 focus:outline-none"
+            className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-2 py-1 font-mono text-base font-semibold text-slate-800 focus:border-slate-900 focus:outline-none sm:min-h-0 sm:w-auto sm:text-sm"
           >
             <option value="all">{t.workspace.queueVerdictFilterAll}</option>
             <option value="BLOCK">BLOCK</option>
@@ -169,7 +170,108 @@ export function CaseQueuePanel({
           {t.workspace.queueEmpty}
         </div>
       ) : (
-        <div className="mt-3 max-h-[540px] overflow-auto rounded-lg border border-slate-200">
+        <>
+        {/* Mobile card list (< md): one roomy card per case, thumb-friendly actions */}
+        <ul className="mt-3 space-y-2.5 md:hidden">
+          {filtered.map((item) => {
+            const isSelected = selectedCaseId === item.id;
+            const isResolving = resolvingCaseId === item.id;
+
+            return (
+              <li
+                key={item.id}
+                className={`min-w-0 rounded-xl border bg-white p-3 ${
+                  isSelected
+                    ? "border-[#D82D8B] ring-1 ring-[#D82D8B]/30"
+                    : "border-slate-200"
+                }`}
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase ${STATUS_BADGE_STYLE[item.status]}`}
+                  >
+                    {t.workspace.queueStatusLabels[item.status]}
+                  </span>
+                  <span
+                    className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ${VERDICT_BADGE_STYLE[item.verdict]}`}
+                  >
+                    {item.verdict} · {item.riskScore}
+                  </span>
+                  <span className="ml-auto font-mono text-[11px] text-slate-500 tabular-nums">
+                    {formatShortTime(item.createdAt)}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-xs leading-5 break-words text-slate-800">
+                  <span className="mr-1.5 font-mono text-[11px] font-semibold text-slate-500">
+                    #{item.id.slice(0, 8)}
+                  </span>
+                  {item.maskedInputSummary}
+                </p>
+
+                {item.iocs.length > 0 && (
+                  <div className="mt-2 flex min-w-0 flex-wrap gap-1">
+                    {item.iocs.slice(0, 3).map((ioc) => (
+                      <span
+                        key={`${ioc.entityType}:${ioc.entityKey}`}
+                        className="inline-flex max-w-full items-center gap-1 rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] text-slate-700"
+                      >
+                        <span className="shrink-0 font-mono font-bold text-slate-500 uppercase">
+                          {ioc.entityType}
+                        </span>
+                        <span className="min-w-0 font-mono font-semibold break-all">
+                          {ioc.entityDisplay}
+                        </span>
+                      </span>
+                    ))}
+                    {item.iocs.length > 3 && (
+                      <span className="self-center font-mono text-[10px] text-slate-500">
+                        +{item.iocs.length - 3}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onSelectAndBacktest(item.id)}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg bg-[#D82D8B] px-3 text-xs font-semibold text-white transition hover:bg-[#A50064]"
+                  >
+                    <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.workspace.queueActionBacktestShort}</span>
+                  </button>
+
+                  {item.status !== "resolved" ? (
+                    <button
+                      type="button"
+                      disabled={isResolving}
+                      onClick={() => onResolveCase(item.id)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{t.workspace.queueActionResolveShort}</span>
+                    </button>
+                  ) : (
+                    <span className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-semibold text-slate-400">
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{t.workspace.queueResolvedBadge}</span>
+                    </span>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Desktop/tablet table (md+) */}
+        <div className="mt-3 hidden max-h-[540px] overflow-auto rounded-lg border border-slate-200 md:block">
           <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
               <tr>
@@ -297,6 +399,7 @@ export function CaseQueuePanel({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );
@@ -306,7 +409,7 @@ export function CaseQueuePanel({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
       {content}
     </section>
   );

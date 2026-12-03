@@ -357,12 +357,12 @@ export function VerdictPanel({
             {result.iocs.map((ioc) => (
               <span
                 key={`${ioc.entityType}:${ioc.entityKey}`}
-                className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800"
+                className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-800"
               >
-                <span className="shrink-0 font-mono text-[10px] font-bold uppercase text-slate-500">
+                <span className="shrink-0 font-mono text-[10px] font-bold text-slate-500 uppercase">
                   {ioc.entityType}
                 </span>
-                <span className="truncate font-semibold">
+                <span className="min-w-0 font-semibold break-all">
                   {ioc.entityDisplay}
                 </span>
               </span>
@@ -378,7 +378,7 @@ export function VerdictPanel({
           <Cpu className="h-4 w-4 shrink-0 text-[#D82D8B]" aria-hidden="true" />
           <span>{t.shield.tierBadgeHeading}</span>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex min-w-0 flex-wrap gap-2">
           <span className="rounded-md bg-slate-100 px-2.5 py-1 font-semibold text-slate-900">
             {t.shield.tierLabels[result.tierUsed]}
           </span>
@@ -444,25 +444,25 @@ export function VerdictPanel({
       )}
 
       {/* Main Verdict Card */}
-      <section className={`rounded-2xl border p-4 sm:p-6 ${verdictStyle.card}`}>
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
+      <section className={`rounded-2xl border p-3.5 sm:p-5 ${verdictStyle.card}`}>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
           <span
-            className={`inline-flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold sm:px-3.5 ${verdictStyle.badge}`}
+            className={`inline-flex max-w-full min-w-0 items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold sm:px-3.5 ${verdictStyle.badge}`}
           >
             <VerdictIcon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="break-words">
+            <span className="min-w-0 break-words">
               {t.shield.verdictLabels[result.verdict]}
             </span>
           </span>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             {speechSupported && (
               <button
                 type="button"
                 data-testid="tts-speak-button"
                 aria-pressed={isSpeaking}
                 onClick={handleToggleSpeech}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 shadow-2xs transition hover:bg-slate-50 print:hidden"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold whitespace-nowrap text-slate-900 shadow-2xs transition hover:bg-slate-50 sm:min-h-0 print:hidden"
               >
                 {isSpeaking ? (
                   <>
@@ -484,7 +484,7 @@ export function VerdictPanel({
               </button>
             )}
 
-            <div className="rounded-xl bg-white/90 px-3 py-1.5 text-sm font-bold text-slate-900 ring-1 ring-slate-200">
+            <div className="rounded-xl bg-white/90 px-3 py-1.5 text-sm font-bold whitespace-nowrap text-slate-900 tabular-nums ring-1 ring-slate-200">
               {t.shield.riskScoreLabel}: {result.riskScore}/100
             </div>
           </div>
@@ -572,7 +572,7 @@ export function VerdictPanel({
       {similarScripts.length > 0 && result.verdict !== "ALLOW" && (
         <section
           data-testid="similar-scripts-card"
-          className="rounded-2xl border border-amber-200 bg-amber-50/60 p-4 text-amber-950 shadow-xs sm:p-5"
+          className="rounded-2xl border border-amber-200 bg-amber-50/60 p-3.5 text-amber-950 shadow-xs sm:p-5"
         >
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-amber-900">
             <FileText
@@ -590,7 +590,7 @@ export function VerdictPanel({
                   key={script.id}
                   className="rounded-xl border border-amber-200/90 bg-white p-3 text-xs leading-5 text-slate-800"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
                     <span className="max-w-full rounded-md bg-amber-100 px-2 py-0.5 font-mono text-[11px] font-bold break-all text-amber-950">
                       {script.group}
                     </span>
@@ -612,7 +612,7 @@ export function VerdictPanel({
       )}
 
       {(localizedOcrSummary || result.extractedRecipientName) && (
-        <section className="rounded-2xl border border-sky-200 bg-sky-50/70 p-4 text-sky-950 sm:p-5">
+        <section className="rounded-2xl border border-sky-200 bg-sky-50/70 p-3.5 text-sky-950 sm:p-5">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-sky-900">
             <FileText
               className="h-4 w-4 shrink-0 text-sky-700"
@@ -639,7 +639,7 @@ export function VerdictPanel({
       )}
 
       {/* 3 Reverse-Verification Questions */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+      <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
         <div className="flex items-center gap-2">
           <HelpCircle
             className="h-4 w-4 shrink-0 text-[#D82D8B]"
@@ -669,7 +669,7 @@ export function VerdictPanel({
       </section>
 
       {/* IOC Summary + Transparent Execution Badge + Escalation + Dossier */}
-      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-6">
+      <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
         {easyRead ? (
           <details
             data-testid="easy-read-technical-details"
@@ -692,12 +692,12 @@ export function VerdictPanel({
           technicalDetailsInner
         )}
 
-        <div className="flex flex-wrap gap-2.5 pt-1 print:hidden">
+        <div className="flex min-w-0 flex-wrap gap-2 pt-1 sm:gap-2.5 print:hidden">
           <button
             type="button"
             onClick={handleEscalate}
             disabled={isEscalating}
-            className="inline-flex items-center gap-2 rounded-xl bg-[#D82D8B] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#A50064] disabled:opacity-60"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#D82D8B] px-4 py-2.5 text-xs font-bold text-white transition hover:bg-[#A50064] disabled:opacity-60 sm:min-h-0"
           >
             {isEscalating ? (
               <>
@@ -718,7 +718,7 @@ export function VerdictPanel({
           <button
             type="button"
             onClick={handleDownloadDossier}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 sm:min-h-0"
           >
             <Download className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{t.shield.downloadDossier}</span>
@@ -727,7 +727,7 @@ export function VerdictPanel({
           <button
             type="button"
             onClick={() => window.print()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 sm:min-h-0"
           >
             <Printer className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
             <span>{t.shield.printDossier}</span>
@@ -749,7 +749,7 @@ export function VerdictPanel({
             ) : (
               <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
             )}
-            <span className="break-words">{escalateFeedback.text}</span>
+            <span className="min-w-0 break-words">{escalateFeedback.text}</span>
           </div>
         )}
       </section>

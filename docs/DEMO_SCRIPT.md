@@ -1,30 +1,30 @@
 # KỊCH BẢN DEMO VIDEO — TIN PAY (`MoMo Tech Contest 2026`)
 
-Tài liệu hướng dẫn trình diễn trực tiếp cơ chế **Uy tín Thực thể IOC Tự động (`case_iocs` Cross-Case Reputation)** kết hợp vòng lặp **Dual-Surface Fraud Ops** trong video demo.
+Tài liệu hướng dẫn trình diễn cơ chế uy tín IOC giữa các ca (`case_iocs`) kết hợp vòng lặp giữa Lá chắn Thanh toán và Trung tâm Fraud Ops trong video demo.
 
 ---
 
 ## 1. Thông điệp cốt lõi cần chứng minh trên hình (90–120 giây)
 
-1. **Chống lách luật đổi kịch bản (Narrative Evasion Defense):** Kẻ lừa đảo thường giữ nguyên **tài khoản nhận tiền thuê mướn (Mule Account)** nhưng liên tục đổi văn bản chat sang giao dịch đời thường (mua bán đồ cũ, đặt cọc phòng...) để qua mặt bộ lọc từ khóa và AI ngữ cảnh.
-2. **Tự động ghi nhớ ẩn danh PII (`HMAC-SHA256`):** Ngay khi một ca rủi ro cao (`COOLING_OFF` / `BLOCK`) xuất hiện ở Lượt quét 1, thực thể định danh cao (`bank_account`, `phone`, `domain` không thuộc danh sách chính thức/lành tính) được băm `HMAC-SHA256` vào `case_iocs`.
-3. **Nâng cảnh báo có kiểm soát, không tự chặn nhầm (`Ceiling = 79`):** Ở Lượt quét 2, dù tin nhắn hoàn toàn vô hại, Tin Pay tự động phát hiện lịch sử xuất hiện trong 30 ngày qua và nâng lên `WARN` / `COOLING_OFF` (trần cứng `79/100` — tuyệt đối không tự khóa `BLOCK` khi chưa có chuyên viên duyệt). Quyền khóa cứng `BLOCK` thuộc về chuyên viên tại `/workspace` sau khi chạy **Historical Transaction Backtest (`0% FPR`)**.
+1. **Chống lách luật bằng cách đổi kịch bản:** Kẻ lừa đảo thường giữ nguyên **tài khoản nhận tiền thuê mướn** nhưng liên tục đổi văn bản chat sang giao dịch đời thường (mua bán đồ cũ, đặt cọc phòng...) để qua mặt bộ lọc từ khóa và AI ngữ cảnh.
+2. **Tự động ghi nhớ thực thể rủi ro dưới dạng ẩn danh (`HMAC-SHA256`):** Ngay khi một ca rủi ro cao (`COOLING_OFF` / `BLOCK`) xuất hiện ở Lượt quét 1, thực thể định danh cao (`bank_account`, `phone`, `domain` không thuộc danh sách chính thức/lành tính) được băm `HMAC-SHA256` vào `case_iocs`.
+3. **Nâng cảnh báo có kiểm soát, không tự chặn nhầm (trần `79`):** Ở Lượt quét 2, dù tin nhắn hoàn toàn vô hại, Tin Pay tự động phát hiện lịch sử xuất hiện trong 30 ngày qua và nâng lên `WARN` / `COOLING_OFF` (trần cứng `79/100` — tuyệt đối không tự khóa `BLOCK` khi chưa có chuyên viên duyệt). Quyền khóa cứng `BLOCK` thuộc về chuyên viên tại `/workspace` sau khi chạy backtest trên giao dịch lịch sử (`0% FPR`).
 
 ---
 
 ## 2. Chuẩn bị trước khi bấm máy quay
 
-- Mở trình duyệt ở chế độ cửa sổ rộng (`1920x1080`, zoom `100%`–`110%`) tại Surface 1 (`/`) và tab thứ hai mở sẵn `/workspace`.
+- Mở trình duyệt ở chế độ cửa sổ rộng (`1920x1080`, zoom `100%`–`110%`) tại Lá chắn Thanh toán (`/`) và tab thứ hai mở sẵn `/workspace`.
 - Đảm bảo PostgreSQL / Neon đã kết nối (`persisted: true` hiển thị huy hiệu **"Đã lưu hồ sơ ẩn danh PII"** sau khi quét).
 - Nếu đã duyệt rule chặn tài khoản `MB · ****6655` từ lần tập dượt trước, vào `/workspace` -> tab **Quản trị Fraud Rules Live** bấm **Archive** rule đó để bắt đầu từ trạng thái Zero-Day sạch.
 
 ---
 
-## 3. Kịch bản Quay 2 Lượt Quét Liên Tiếp (Surface 1 `/`)
+## 3. Kịch bản Quay 2 Lượt Quét Liên Tiếp (Lá chắn Thanh toán `/`)
 
-### Bước 1 — Lượt quét 1: Nạn nhân đầu tiên gặp kịch bản giả Shipper (Zero-Day Mule)
+### Bước 1 — Lượt quét 1: Nạn nhân đầu tiên gặp kịch bản giả Shipper dùng tài khoản rác Zero-Day
 
-1. Trên Surface 1 (`/`), tại khung **5 kịch bản Demo VN 1-Click**, bấm chọn **`2. Giả Shipper (Zero-Day Mule)`**.
+1. Trên Lá chắn Thanh toán (`/`), tại khung **5 kịch bản demo Việt Nam**, bấm chọn **`2. Giả Shipper (Zero-Day Mule)`**.
    - Dữ liệu tự điền: VietQR tài khoản `MB · ****6655` (`970422` / `889900776655`), số tiền `1.500.000 VND`, tin nhắn hối thúc đóng phí hủy thẻ hội viên trong 15 phút.
 2. Bấm **"Kiểm tra an toàn ngay"**.
 3. **Điểm nhấn thuyết minh trên màn hình:**
@@ -33,7 +33,7 @@ Tài liệu hướng dẫn trình diễn trực tiếp cơ chế **Uy tín Thự
 
 ### Bước 2 — Lượt quét 2: Kẻ gian giữ nguyên STK rác nhưng đổi sang tin nhắn mua đồ cũ vô hại
 
-1. Bấm **"Làm mới"** trên khung nhập liệu Surface 1 (`/`).
+1. Bấm **"Làm mới"** trên khung nhập liệu Lá chắn Thanh toán (`/`).
 2. Dán mã VietQR hợp lệ CRC-16 của **cùng số tài khoản `MB · ****6655`** nhưng mang nội dung chuyển khoản hoàn toàn bình thường (`Thanh toan ban ghe cu`, `350.000 VND`):
    ```text
    00020101021138560010A0000007270126000697042201128899007766550208QRIBFTTA530370454063500005802VN62250821Thanh toan ban ghe cu63041979
@@ -56,10 +56,10 @@ Tài liệu hướng dẫn trình diễn trực tiếp cơ chế **Uy tín Thự
 
 ---
 
-## 4. Khép vòng lặp sang Surface 2 (`/workspace`) — Tùy chọn nối tiếp (30 giây)
+## 4. Khép vòng lặp sang Trung tâm Fraud Ops (`/workspace`) — Tùy chọn nối tiếp (30 giây)
 
-1. Bấm **"Báo cáo ca nghi ngờ lên Fraud Ops (/workspace)"** ngay dưới thẻ kết quả Lượt quét 2.
+1. Bấm **"Báo cáo ca nghi ngờ lên Fraud Ops"** ngay dưới thẻ kết quả Lượt quét 2.
 2. Chuyển sang tab `/workspace`:
    - Chỉ vào **Fraud Entity Graph (`@xyflow/react`)**: nút **`MB · ****6655`** đã tự động gom cụm (**`HUB`**, `degree >= 2`) nối cả ca giả Shipper lẫn ca mua ghế cũ vào cùng một chiến dịch (`CAMPAIGN-1`).
-   - Bấm **"Backtest nút trung tâm"** -> kiểm chứng **`0% False Positive Rate`** trên tập 65 giao dịch lịch sử -> bấm **"Approve & Đẩy Live sang Surface 1"**.
-3. Quay lại Surface 1 (`/`) bấm quét lại Lượt quét 2: lúc này giao dịch bị khóa cứng **`CHẶN KHẨN CẤP · BLOCK`** (`>= 90/100`) ngay ở Tầng 1 (`< 50ms`, `0` lượt gọi Gemini).
+   - Bấm **"Backtest nút trung tâm"** -> kiểm chứng tỷ lệ chặn nhầm **`0%`** trên tập 65 giao dịch lịch sử -> bấm **"Duyệt & Kích hoạt Chặn Live"**.
+3. Quay lại Lá chắn Thanh toán (`/`) bấm quét lại Lượt quét 2: lúc này giao dịch bị khóa cứng **`CHẶN KHẨN CẤP · BLOCK`** (`>= 90/100`) ngay ở Tầng 1 (mục tiêu thiết kế `< 50ms`, `0` lượt gọi Gemini).

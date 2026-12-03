@@ -604,28 +604,28 @@ export function WorkspaceShell() {
   return (
     <div className="space-y-4">
       {/* Tier 1: Unified Top Command Band */}
-      <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
+        <div className="flex min-w-0 flex-col gap-3.5 sm:gap-4 lg:flex-row lg:items-start lg:justify-between">
           {/* Left: Title + Subtitle + Session & Sync Status */}
           <div className="min-w-0 flex-1">
             <h1 className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               {t.workspace.title}
             </h1>
-            <p className="mt-1 max-w-3xl text-xs leading-5 text-slate-600 sm:text-sm">
+            <p className="mt-1 max-w-3xl text-xs leading-5 break-words text-slate-600 sm:text-sm">
               {t.workspace.subtitle}
             </p>
 
             {authenticated && (
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
-                <span className="inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
-                  <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>
+              <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 text-xs">
+                <span className="inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 font-semibold text-emerald-900">
+                  <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <span className="min-w-0 break-all">
                     {t.workspace.sessionActiveLabel}:{" "}
                     {sessionInfo?.sub ?? "Demo"}
                   </span>
                 </span>
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-slate-700">
-                  <Activity className="h-3.5 w-3.5" aria-hidden="true" />
+                  <Activity className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>{syncStatusLabel}</span>
                 </span>
                 {overview?.fetchedAt && (
@@ -639,79 +639,79 @@ export function WorkspaceShell() {
           </div>
 
           {/* Right: 5 Compact KPI Tiles + Action Buttons */}
-          <div className="flex shrink-0 flex-col gap-2.5 lg:items-end">
+          <div className="flex w-full min-w-0 flex-col gap-2.5 lg:w-auto lg:shrink-0 lg:items-end">
             {authenticated && overview && (
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-rose-600" />
                     <span className="font-mono text-xl font-bold text-rose-700 tabular-nums">
                       {overview.stats.escalatedCount}
                     </span>
                   </div>
-                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <span className="mt-0.5 block text-[10px] leading-tight font-bold tracking-wide break-words text-slate-500 uppercase">
                     {t.workspace.statEscalated}
                   </span>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-slate-700" />
                     <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
                       {overview.stats.openCount}
                     </span>
                   </div>
-                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <span className="mt-0.5 block text-[10px] leading-tight font-bold tracking-wide break-words text-slate-500 uppercase">
                     {t.workspace.statOpen}
                   </span>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-amber-500" />
                     <span className="font-mono text-xl font-bold text-amber-700 tabular-nums">
                       {overview.stats.hubIocCount}
                     </span>
                   </div>
-                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <span className="mt-0.5 block text-[10px] leading-tight font-bold tracking-wide break-words text-slate-500 uppercase">
                     {t.workspace.statHubIocs}
                   </span>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2">
+                <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-2">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-emerald-600" />
                     <span className="font-mono text-xl font-bold text-emerald-700 tabular-nums">
                       {overview.stats.activeRulesCount}
                     </span>
                   </div>
-                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <span className="mt-0.5 block text-[10px] leading-tight font-bold tracking-wide break-words text-slate-500 uppercase">
                     {t.workspace.statActiveRules}
                   </span>
                 </div>
 
-                <div className="col-span-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 sm:col-span-1">
+                <div className="col-span-2 min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-2 sm:col-span-1">
                   <div className="flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-slate-400" />
                     <span className="font-mono text-xl font-bold text-slate-900 tabular-nums">
                       {overview.stats.historicalTxCount}
                     </span>
                   </div>
-                  <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-wide text-slate-500">
+                  <span className="mt-0.5 block text-[10px] leading-tight font-bold tracking-wide break-words text-slate-500 uppercase">
                     {t.workspace.statHistoricalTx}
                   </span>
                 </div>
               </div>
             )}
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 text-xs sm:gap-2">
               {authenticated && (
                 <>
                   <button
                     type="button"
                     disabled={isSeeding}
                     onClick={handleSeed}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold whitespace-nowrap text-slate-800 hover:bg-slate-50 disabled:opacity-50 sm:min-h-0"
                   >
                     {isSeeding ? (
                       <Loader2
@@ -740,7 +740,7 @@ export function WorkspaceShell() {
                         setIsPaused((prev) => !prev);
                       }
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold whitespace-nowrap text-slate-800 hover:bg-slate-50 sm:min-h-0"
                   >
                     {isPaused || idlePaused ? (
                       <>
@@ -763,7 +763,7 @@ export function WorkspaceShell() {
                       if (idlePaused) setIdlePaused(false);
                       void loadOverview();
                     }}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-800 hover:bg-slate-50 disabled:opacity-50"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold whitespace-nowrap text-slate-800 hover:bg-slate-50 disabled:opacity-50 sm:min-h-0"
                   >
                     <RefreshCw
                       className={`h-3.5 w-3.5 ${isRefreshing ? "animate-spin" : ""}`}
@@ -776,7 +776,7 @@ export function WorkspaceShell() {
 
               <Link
                 href="/"
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 transition hover:bg-slate-50"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-50 sm:min-h-0"
               >
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{t.workspace.backToShield}</span>
@@ -786,7 +786,7 @@ export function WorkspaceShell() {
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold text-slate-700 hover:bg-slate-100"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-semibold whitespace-nowrap text-slate-700 hover:bg-slate-100 sm:min-h-0"
                 >
                   <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                   <span>{t.workspace.signOutButton}</span>
@@ -814,13 +814,13 @@ export function WorkspaceShell() {
       )}
 
       {approvedBanner && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-emerald-950">
-          <div className="flex items-start gap-2.5 text-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50 px-3.5 py-3 text-emerald-950 sm:px-4">
+          <div className="flex min-w-0 items-start gap-2.5 text-xs">
             <CheckCircle2
               className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700"
               aria-hidden="true"
             />
-            <div>
+            <div className="min-w-0 break-words">
               <p className="font-bold">
                 {t.workspace.approveSuccessTitle}: {approvedBanner.ruleName} (+
                 {approvedBanner.newlyCaughtScams})
@@ -832,7 +832,7 @@ export function WorkspaceShell() {
           </div>
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-800"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white transition hover:bg-emerald-800 sm:min-h-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
             <span>{t.workspace.jumpToSurface1Button}</span>
@@ -847,14 +847,14 @@ export function WorkspaceShell() {
           <span>{t.workspace.loadingSession}</span>
         </div>
       ) : !authenticated ? (
-        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs sm:p-8">
+        <section className="rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-8">
           <h2 className="text-base font-bold text-slate-900">
             {t.workspace.signInTitle}
           </h2>
-          <p className="mt-1.5 max-w-2xl text-sm leading-6 text-slate-600">
+          <p className="mt-1.5 max-w-2xl text-sm leading-6 break-words text-slate-600">
             {t.workspace.signInBody}
           </p>
-          <form onSubmit={handleSignIn} className="mt-4 max-w-sm space-y-3">
+          <form onSubmit={handleSignIn} className="mt-4 w-full max-w-sm space-y-3">
             {passcodeRequired && (
               <div>
                 <label
@@ -871,14 +871,14 @@ export function WorkspaceShell() {
                   onChange={(e) => setPasscodeInput(e.target.value)}
                   placeholder={t.workspace.signInPasscodePlaceholder}
                   required
-                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none"
+                  className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-500 focus:outline-none sm:text-sm"
                 />
               </div>
             )}
             <button
               type="submit"
               disabled={isSigningIn}
-              className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-[#A50064] to-[#D82D8B] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:from-[#8C0055] hover:to-[#C02078] disabled:opacity-60"
+              className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[#A50064] to-[#D82D8B] px-4 py-2.5 text-sm font-bold text-white shadow-xs transition hover:from-[#8C0055] hover:to-[#C02078] disabled:opacity-60 sm:w-auto"
             >
               {isSigningIn ? (
                 <>
@@ -901,8 +901,8 @@ export function WorkspaceShell() {
       ) : (
         <>
           {overview && overview.stats.historicalTxCount === 0 && (
-            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-amber-950">
-              <div className="space-y-1 text-xs">
+            <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-amber-950 sm:p-4">
+              <div className="min-w-0 space-y-1 text-xs break-words">
                 <p className="font-bold">{t.workspace.seedBannerTitle}</p>
                 <p className="text-amber-900">{t.workspace.seedBannerBody}</p>
               </div>
@@ -910,7 +910,7 @@ export function WorkspaceShell() {
                 type="button"
                 disabled={isSeeding}
                 onClick={handleSeed}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#A50064] disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3.5 py-2 text-xs font-bold text-white transition hover:bg-[#A50064] disabled:opacity-50 sm:min-h-0"
               >
                 {isSeeding ? (
                   <Loader2
@@ -950,9 +950,9 @@ export function WorkspaceShell() {
               />
 
               {/* Tier 3: Full-Width Operations Deck (Left 7 cols Tables | Right 5 cols Backtest/Simulator) */}
-              <div className="grid items-start gap-5 xl:grid-cols-12">
+              <div className="grid items-start gap-4 sm:gap-5 xl:grid-cols-12">
                 {/* Left Column: High-Density Unified Operations Table */}
-                <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 xl:col-span-7">
+                <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 xl:col-span-7">
                   <div
                     role="tablist"
                     className="mb-3 flex flex-wrap items-center gap-1.5 border-b border-slate-200 pb-3"
@@ -962,7 +962,7 @@ export function WorkspaceShell() {
                       role="tab"
                       aria-selected={leftOpsTab === "cases"}
                       onClick={() => setLeftOpsTab("cases")}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition sm:min-h-0 sm:flex-none ${
                         leftOpsTab === "cases"
                           ? "bg-[#D82D8B] text-white shadow-xs"
                           : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
@@ -979,7 +979,7 @@ export function WorkspaceShell() {
                       role="tab"
                       aria-selected={leftOpsTab === "rules"}
                       onClick={() => setLeftOpsTab("rules")}
-                      className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                      className={`inline-flex min-h-[40px] flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition sm:min-h-0 sm:flex-none ${
                         leftOpsTab === "rules"
                           ? "bg-[#D82D8B] text-white shadow-xs"
                           : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
@@ -1017,19 +1017,19 @@ export function WorkspaceShell() {
                 {/* Right Column: Unified Rule Backtest & Custom Simulator */}
                 <section
                   ref={backtestSectionRef}
-                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5 xl:col-span-5"
+                  className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 xl:col-span-5"
                 >
-                  <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
+                  <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3">
                     <div
                       role="tablist"
-                      className="flex flex-wrap items-center gap-1.5"
+                      className="flex w-full min-w-0 flex-wrap items-center gap-1.5 sm:w-auto"
                     >
                       <button
                         type="button"
                         role="tab"
                         aria-selected={rightBacktestTab === "results"}
                         onClick={() => setRightBacktestTab("results")}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        className={`min-h-[40px] flex-1 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition sm:min-h-0 sm:flex-none ${
                           rightBacktestTab === "results"
                             ? "bg-[#D82D8B] text-white shadow-xs"
                             : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
@@ -1043,7 +1043,7 @@ export function WorkspaceShell() {
                         role="tab"
                         aria-selected={rightBacktestTab === "custom"}
                         onClick={() => setRightBacktestTab("custom")}
-                        className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                        className={`min-h-[40px] flex-1 rounded-lg px-3 py-1.5 text-xs font-bold whitespace-nowrap transition sm:min-h-0 sm:flex-none ${
                           rightBacktestTab === "custom"
                             ? "bg-[#D82D8B] text-white shadow-xs"
                             : "bg-slate-100 text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"

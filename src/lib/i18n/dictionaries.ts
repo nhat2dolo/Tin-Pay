@@ -265,6 +265,22 @@ export interface Dictionary {
     graphInspectorLinkedCases: string;
     graphInspectorProposeBtn: string;
     graphInspectorBacktestIocBtn: string;
+    graphFilterAriaLabel: string;
+    graphFilterFocusRisky: string;
+    graphFilterShowAll: string;
+    graphFilterVisibleCount: string;
+    graphFilterAllSafeHint: string;
+    graphLegendRiskyCase: string;
+    graphLegendSharedHub: string;
+    graphLegendSingleEntity: string;
+    graphNodeHubBadge: string;
+    graphEntityTypeLabels: {
+      bank_account: string;
+      bank_bin: string;
+      domain: string;
+      phone: string;
+      scam_pattern: string;
+    };
     backtestHeading: string;
     backtestSubtitle: string;
     backtestRunCustomBtn: string;
@@ -385,7 +401,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         zeroDayTitle: "1. Tài khoản rác Zero-Day Mule",
         zeroDayBody:
           "Số tài khoản mới chưa có lịch sử tố cáo vẫn qua mặt danh sách đen khi nạn nhân chuẩn bị chuyển tiền.",
-        offAppTitle: "2. Ngữ cảnh lừa đảo ngoài app (Off-App)",
+        offAppTitle: "2. Ngữ cảnh lừa đảo ngoài ứng dụng",
         offAppBody:
           "Thao túng tâm lý qua Zalo, SMS, bill giả, công văn VNeID giả, link .apk và mã VietQR gài sẵn số tiền.",
       },
@@ -532,7 +548,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         tier2_primary: "Tầng 2 · Gemini Primary",
         tier2_fallback: "Tầng 2 · Gemini Fallback Flash-Lite",
         tier1_short_circuit: "Tầng 1 · Chặn tức thì theo Rule (< 50ms)",
-        tier1_fallback: "Tầng 1 · Deterministic Fallback (HTTP 200)",
+        tier1_fallback: "Tầng 1 · Dự phòng luật tĩnh",
       },
       fallbackReasonLabel: "Trạng thái fallback",
       latencyLabel: "Độ trễ",
@@ -590,7 +606,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       signInTitle: "Yêu cầu xác thực phiên Chuyên viên Fraud Ops",
       signInBody:
         "Phiên đăng nhập dùng cookie HttpOnly ký HMAC-SHA256 nhằm bảo vệ danh sách luật chặn và hạn chế truy vấn thừa lên Neon Postgres.",
-      signInPasscodeLabel: "Mã truy cập Fraud Ops (Passcode)",
+      signInPasscodeLabel: "Mã truy cập Fraud Ops",
       signInPasscodePlaceholder: "Nhập mã truy cập Ops...",
       signInButton: "Đăng nhập Chuyên viên Fraud Ops",
       signInButtonWithPasscode: "Xác thực & Vào Fraud Ops",
@@ -602,12 +618,12 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       resumeSyncButton: "Tiếp tục đồng bộ",
       syncLive: "Đang đồng bộ 5s (tab đang mở)",
       syncPaused: "Đã tạm dừng polling thủ công",
-      syncIdlePaused: "Đã tự dừng polling sau 10 phút không thao tác (Neon Guard)",
-      syncHidden: "Tạm ngưng khi tab bị ẩn (Neon Guard)",
+      syncIdlePaused: "Đã tự dừng đồng bộ sau 10 phút không thao tác",
+      syncHidden: "Tạm ngưng đồng bộ khi chuyển tab",
       lastSyncedLabel: "Cập nhật lúc",
       seedButton: "Nạp Seed (65 GD + 3 Rule)",
       seedingButton: "Đang nạp Seed...",
-      seedSuccess: "Đã nạp sẵn dữ liệu lịch sử & quy tắc mẫu (idempotent).",
+      seedSuccess: "Đã nạp sẵn dữ liệu lịch sử và quy tắc mẫu.",
       seedBannerTitle: "Chưa có tập giao dịch lịch sử để chạy Historical Backtest",
       seedBannerBody:
         "Bấm nạp nhanh 65 giao dịch đã ẩn danh PII (50 sạch + 15 lừa đảo 5 kịch bản VN) và 3 rule mẫu để đo tỷ lệ chặn nhầm trước khi Approve.",
@@ -630,7 +646,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       queueFilterEscalated: "Escalated",
       queueFilterOpen: "Open",
       queueFilterResolved: "Resolved",
-      queueVerdictFilterAll: "Mọi mức (Verdict)",
+      queueVerdictFilterAll: "Mọi mức cảnh báo",
       queueColStatus: "Trạng thái",
       queueColRisk: "Mức rủi ro",
       queueColCaseSummary: "Ca & Tóm tắt (ẩn PII)",
@@ -654,7 +670,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphSubtitle:
         "Liên kết Case <-> IOC đã ẩn danh PII. Các nút Hub định danh cao (STK/SĐT/Domain) nối từ 2 ca trở lên được tách thành cụm chiến dịch.",
       graphHubBadge: "HUB",
-      graphCampaignsHeading: "Cụm chiến dịch lừa đảo phát hiện tự động (BFS)",
+      graphCampaignsHeading: "Cụm chiến dịch lừa đảo phát hiện tự động",
       graphCampaignCasesLabel: "ca",
       graphCampaignAvgScoreLabel: "TB Risk",
       graphCampaignPivotLabel: "Nút trung tâm",
@@ -662,11 +678,27 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphEmpty: "Chưa có nút đồ thị nào. Hãy quét ca trên Lá chắn Thanh toán để xem mạng lưới IOC.",
       graphInspectorHeading: "Inspector nút đang chọn",
       graphInspectorEmpty: "Nhấp vào 1 nút Case hoặc IOC trên đồ thị để xem chi tiết.",
-      graphInspectorCaseTitle: "Chi tiết Scan Case (PII-Masked)",
+      graphInspectorCaseTitle: "Chi tiết ca quét đã ẩn thông tin cá nhân",
       graphInspectorIocTitle: "Chi tiết Thực thể IOC",
       graphInspectorLinkedCases: "Số ca liên kết",
       graphInspectorProposeBtn: "Phân tích & Backtest ca này",
       graphInspectorBacktestIocBtn: "Đưa IOC sang Custom Backtest",
+      graphFilterAriaLabel: "Chế độ xem đồ thị",
+      graphFilterFocusRisky: "Tập trung rủi ro",
+      graphFilterShowAll: "Tất cả",
+      graphFilterVisibleCount: "Đang hiện {visible}/{total} nút",
+      graphFilterAllSafeHint: "Hiện chỉ có ca an toàn nên đồ thị hiển thị toàn bộ.",
+      graphLegendRiskyCase: "Ca rủi ro",
+      graphLegendSharedHub: "Hub dùng chung",
+      graphLegendSingleEntity: "Thực thể đơn",
+      graphNodeHubBadge: "HUB · {count} ca",
+      graphEntityTypeLabels: {
+        bank_account: "Tài khoản ngân hàng",
+        bank_bin: "Mã BIN ngân hàng",
+        domain: "Tên miền",
+        phone: "Số điện thoại",
+        scam_pattern: "Mẫu kịch bản lừa đảo",
+      },
       backtestHeading: "Đề xuất Rule + Historical Transaction Backtest",
       backtestSubtitle:
         "Mô phỏng tác động của rule ứng viên trên toàn bộ kho giao dịch lịch sử trước khi đẩy Live.",
@@ -681,8 +713,8 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backtestCleanCaseWarningBody:
         "Hệ thống KHÔNG tự khuyến nghị chặn các thực thể từ giao dịch sạch. Hãy xác minh thủ công thật kỹ trước khi bấm Approve.",
       backtestCustomHeading: "Mô phỏng Rule tùy chỉnh (so sánh rule hẹp vs bank_bin)",
-      backtestPatternTypeLabel: "Loại mẫu (Pattern Type)",
-      backtestPatternValueLabel: "Giá trị khớp (Pattern Value)",
+      backtestPatternTypeLabel: "Loại tiêu chí khớp",
+      backtestPatternValueLabel: "Giá trị tiêu chí",
       backtestPatternValuePlaceholder: "Ví dụ: 970422 hoặc huy the hoi vien",
       backtestActionLabel: "Hành động",
       backtestRuleNameLabel: "Tên Rule hiển thị",
@@ -702,7 +734,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       backtestApprovingButton: "Đang xác thực & lưu...",
       backtestAdvisoryAi: "Nhận xét Gemini Flash-Lite",
       backtestAdvisoryDet: "Đánh giá Deterministic",
-      rulesTableHeading: "Quản trị vòng đời Fraud Rules (Postgres Live)",
+      rulesTableHeading: "Quản trị quy tắc chống gian lận",
       rulesSearchPlaceholder: "Tìm tên rule, pattern hoặc loại...",
       rulesFilterAll: "Tất cả",
       rulesColStatus: "Trạng thái",
@@ -721,7 +753,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       rulesBacktestRowButton: "Backtest",
       campaignBrief: {
         triggerBtn: "Brief AI",
-        drawerTitle: "Hồ sơ phân tích chiến dịch (Campaign Brief Copilot)",
+        drawerTitle: "Hồ sơ phân tích chiến dịch",
         reviewWarning: "AI soạn, cần chuyên viên duyệt trước khi phát hành",
         tabVi: "VI · Tiếng Việt",
         tabEn: "EN · Tiếng Anh",
@@ -730,11 +762,11 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         retryBtn: "Thử lại",
         tierLabel: "Tầng tổng hợp",
         tierAiLabel: "Gemini Flash-Lite",
-        tierDetLabel: "Mẫu tất định (Fallback)",
+        tierDetLabel: "Bản tóm tắt dự phòng",
         modelLabel: "Model",
         deterministicModel: "deterministic-v1",
         latencyLabel: "Độ trễ",
-        factsHeading: "Bảng số liệu xác thực từ máy chủ (Server-Verified Facts)",
+        factsHeading: "Số liệu xác thực từ máy chủ",
         factCases: "Số ca hợp lệ",
         factAvgRisk: "Điểm rủi ro TB",
         factWindow: "Khung thời gian (UTC)",
@@ -763,7 +795,7 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
         unauthorized: "Phiên chuyên viên chưa kích hoạt hoặc đã hết hạn. Vui lòng đăng nhập lại.",
         invalidPasscode: "Mã truy cập Fraud Ops không đúng hoặc thiếu. Vui lòng kiểm tra lại.",
         passcodeUnconfigured:
-          "Server production chưa cấu hình OPS_ACCESS_CODE hoặc secret phiên (fail-closed 503).",
+          "Server production chưa cấu hình OPS_ACCESS_CODE hoặc secret phiên.",
         network: "Không thể kết nối API Fraud Ops. Vui lòng thử lại.",
         validation: "Giá trị rule không hợp lệ (ví dụ HMAC phải đúng 64 ký tự hex, BIN 6 chữ số).",
         highFprGuard:
@@ -1081,6 +1113,22 @@ export const DICTIONARIES: Record<Locale, Dictionary> = {
       graphInspectorLinkedCases: "Linked cases",
       graphInspectorProposeBtn: "Propose & Backtest Case",
       graphInspectorBacktestIocBtn: "Load IOC into Custom Backtest",
+      graphFilterAriaLabel: "Graph view mode",
+      graphFilterFocusRisky: "Focus risky",
+      graphFilterShowAll: "Show all",
+      graphFilterVisibleCount: "Showing {visible}/{total} nodes",
+      graphFilterAllSafeHint: "Only safe cases so far, so the full graph is shown.",
+      graphLegendRiskyCase: "Risky case",
+      graphLegendSharedHub: "Shared hub",
+      graphLegendSingleEntity: "Single entity",
+      graphNodeHubBadge: "HUB · {count} cases",
+      graphEntityTypeLabels: {
+        bank_account: "Bank account",
+        bank_bin: "Bank BIN",
+        domain: "Domain",
+        phone: "Phone number",
+        scam_pattern: "Scam pattern",
+      },
       backtestHeading: "Rule Proposal + Historical Transaction Backtest",
       backtestSubtitle:
         "Simulate candidate rules against anonymized historical transactions before pushing live blocks.",

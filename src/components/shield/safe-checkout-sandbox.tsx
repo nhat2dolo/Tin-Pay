@@ -108,7 +108,7 @@ export function SafeCheckoutSandbox({
   return (
     <section
       aria-labelledby="safe-checkout-heading"
-      className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:p-6 print:break-inside-avoid"
+      className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5 print:break-inside-avoid"
     >
       <div className="min-w-0">
         <h2
@@ -122,33 +122,33 @@ export function SafeCheckoutSandbox({
         </p>
       </div>
 
-      <div className="mt-4 grid gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm sm:grid-cols-2">
+      <div className="mt-4 grid min-w-0 grid-cols-1 gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-sm sm:grid-cols-2 sm:p-4">
         {hasValidQr ? (
           <>
-            <div>
+            <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-500">
                 {t.shield.checkoutBankLabel}
               </span>
-              <span className="mt-0.5 block font-bold text-slate-900">
+              <span className="mt-0.5 block font-bold break-words text-slate-900">
                 {bankDisplay}
               </span>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-500">
                 {t.shield.checkoutServiceLabel}
               </span>
-              <span className="mt-0.5 block font-semibold text-slate-800">
+              <span className="mt-0.5 block font-semibold break-words text-slate-800">
                 {serviceDisplay}
               </span>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-500">
                 {t.shield.checkoutAccountLabel}
               </span>
-              <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                <span className="font-mono font-bold text-slate-900">
+              <div className="mt-0.5 flex min-w-0 flex-wrap items-center gap-2">
+                <span className="min-w-0 font-mono font-bold break-all text-slate-900">
                   {displayedAccount}
                 </span>
                 {fullAccountNumber && (
@@ -156,7 +156,7 @@ export function SafeCheckoutSandbox({
                     type="button"
                     aria-pressed={showFullAccount}
                     onClick={() => setShowFullAccount((prev) => !prev)}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                    className="inline-flex min-h-[40px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-100 sm:min-h-0 sm:px-2"
                   >
                     {showFullAccount ? (
                       <>
@@ -174,25 +174,25 @@ export function SafeCheckoutSandbox({
               </div>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-500">
                 {t.shield.checkoutAmountLabel}
               </span>
-              <span className="mt-0.5 block font-bold text-slate-900">
+              <span className="mt-0.5 block font-bold break-words text-slate-900 tabular-nums">
                 {formatVnd(effectiveDisplayAmount)}
               </span>
             </div>
 
-            <div className="sm:col-span-2">
+            <div className="min-w-0 sm:col-span-2">
               <span className="block text-xs font-medium text-slate-500">
                 {t.shield.checkoutRecipientNameLabel}
               </span>
               {resolvedRecipientName ? (
-                <span className="mt-0.5 block font-bold text-slate-900">
+                <span className="mt-0.5 block font-bold break-words text-slate-900">
                   {resolvedRecipientName}
                 </span>
               ) : (
-                <span className="mt-0.5 block text-xs leading-5 text-slate-600">
+                <span className="mt-0.5 block text-xs leading-5 break-words text-slate-600">
                   {t.shield.checkoutNameMissingNote}
                 </span>
               )}
@@ -200,22 +200,22 @@ export function SafeCheckoutSandbox({
           </>
         ) : (
           <>
-            <div>
+            <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-500">
                 {t.shield.checkoutRecipientLabel}
               </span>
-              <span className="mt-0.5 block font-bold text-slate-900">
+              <span className="mt-0.5 block font-bold break-words text-slate-900">
                 {result.extractedRecipientName ??
                   qr?.accountDisplayMasked ??
                   t.shield.checkoutUnknownRecipient}
               </span>
             </div>
 
-            <div>
+            <div className="min-w-0">
               <span className="block text-xs font-medium text-slate-500">
                 {t.shield.checkoutAmountLabel}
               </span>
-              <span className="mt-0.5 block font-bold text-slate-900">
+              <span className="mt-0.5 block font-bold break-words text-slate-900 tabular-nums">
                 {formatVnd(effectiveDisplayAmount)}
               </span>
             </div>
@@ -223,7 +223,7 @@ export function SafeCheckoutSandbox({
         )}
 
         {qrAmount !== null && (
-          <div className="sm:col-span-2">
+          <div className="min-w-0 break-words sm:col-span-2">
             <span className="text-xs font-medium text-slate-500">
               {t.shield.checkoutQrAmountLabel}:{" "}
             </span>
@@ -235,9 +235,9 @@ export function SafeCheckoutSandbox({
       </div>
 
       {hasMismatch && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-900">
+        <div className="mt-3 flex min-w-0 items-start gap-2 rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs font-semibold text-rose-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-          <span>{t.shield.checkoutMismatchAlert}</span>
+          <span className="min-w-0 break-words">{t.shield.checkoutMismatchAlert}</span>
         </div>
       )}
 
@@ -267,10 +267,10 @@ export function SafeCheckoutSandbox({
 
           {result.verdict === "COOLING_OFF" && (
             <div className="space-y-2 rounded-xl border border-orange-200 bg-orange-50 p-3.5 text-orange-950">
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5 text-xs font-bold">
-                  <Clock className="h-4 w-4 text-orange-700" aria-hidden="true" />
-                  <span>{t.shield.checkoutCoolingBanner}</span>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <span className="flex min-w-0 items-center gap-1.5 text-xs font-bold">
+                  <Clock className="h-4 w-4 shrink-0 text-orange-700" aria-hidden="true" />
+                  <span className="min-w-0 break-words">{t.shield.checkoutCoolingBanner}</span>
                 </span>
                 <span
                   data-testid="cooling-countdown"
@@ -286,9 +286,9 @@ export function SafeCheckoutSandbox({
           )}
 
           {result.verdict === "BLOCK" && (
-            <div className="flex items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-semibold text-rose-950">
+            <div className="flex min-w-0 items-start gap-2 rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-xs font-semibold text-rose-950">
               <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" aria-hidden="true" />
-              <span>{t.shield.checkoutBlockBanner}</span>
+              <span className="min-w-0 break-words">{t.shield.checkoutBlockBanner}</span>
             </div>
           )}
 
@@ -296,7 +296,7 @@ export function SafeCheckoutSandbox({
             type="button"
             disabled={!canConfirm}
             onClick={() => setSimulatedDone(true)}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
+            className={`inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-bold transition ${
               result.verdict === "BLOCK"
                 ? "cursor-not-allowed bg-rose-100 text-rose-800"
                 : result.verdict === "ALLOW"

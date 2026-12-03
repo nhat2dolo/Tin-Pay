@@ -132,11 +132,11 @@ export function CampaignBriefDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="campaign-brief-drawer-title"
-        className="flex h-full w-full max-w-2xl flex-col border-l border-slate-200 bg-white text-slate-900 shadow-xl"
+        className="flex h-full max-h-dvh w-full max-w-full min-w-0 flex-col border-l border-slate-200 bg-white text-slate-900 shadow-xl sm:max-w-lg lg:max-w-2xl"
       >
         {/* Top Drawer Header */}
-        <div className="border-b border-slate-200 bg-slate-50/80 px-4 py-3.5 sm:px-5">
-          <div className="flex items-start justify-between gap-3">
+        <div className="shrink-0 border-b border-slate-200 bg-slate-50/80 px-3.5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 sm:px-5 sm:pt-3.5 sm:pb-3.5">
+          <div className="flex min-w-0 items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-md bg-[#A50064] px-2 py-0.5 font-mono text-[11px] font-bold text-white">
@@ -157,7 +157,7 @@ export function CampaignBriefDrawer({
               </div>
               <h3
                 id="campaign-brief-drawer-title"
-                className="mt-1.5 text-sm font-bold text-slate-900 sm:text-base"
+                className="mt-1.5 text-sm font-bold break-words text-slate-900 sm:text-base"
               >
                 {cb.drawerTitle}
               </h3>
@@ -167,7 +167,7 @@ export function CampaignBriefDrawer({
               type="button"
               onClick={onClose}
               aria-label={cb.closeBtn}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap text-slate-700 transition hover:bg-slate-100 sm:min-h-0"
             >
               <X className="h-3.5 w-3.5" aria-hidden="true" />
               <span>{cb.closeBtn}</span>
@@ -175,7 +175,7 @@ export function CampaignBriefDrawer({
           </div>
 
           {/* Mandatory Human-in-the-Loop Warning */}
-          <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-950">
+          <div className="mt-3 flex min-w-0 items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-semibold break-words text-amber-950">
             <AlertTriangle
               className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
               aria-hidden="true"
@@ -184,7 +184,7 @@ export function CampaignBriefDrawer({
           </div>
 
           {/* Language Tabs + Runtime Telemetry */}
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
             <div
               role="tablist"
               aria-label="Brief language"
@@ -195,7 +195,7 @@ export function CampaignBriefDrawer({
                 role="tab"
                 aria-selected={contentLang === "vi"}
                 onClick={() => setContentLang("vi")}
-                className={`rounded-md px-2.5 py-1 text-xs font-bold transition ${
+                className={`min-h-[36px] rounded-md px-3 py-1 text-xs font-bold transition sm:min-h-0 sm:px-2.5 ${
                   contentLang === "vi"
                     ? "bg-[#D82D8B] text-white shadow-xs"
                     : "text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
@@ -208,7 +208,7 @@ export function CampaignBriefDrawer({
                 role="tab"
                 aria-selected={contentLang === "en"}
                 onClick={() => setContentLang("en")}
-                className={`rounded-md px-2.5 py-1 text-xs font-bold transition ${
+                className={`min-h-[36px] rounded-md px-3 py-1 text-xs font-bold transition sm:min-h-0 sm:px-2.5 ${
                   contentLang === "en"
                     ? "bg-[#D82D8B] text-white shadow-xs"
                     : "text-slate-700 hover:bg-pink-50 hover:text-[#A50064]"
@@ -219,7 +219,7 @@ export function CampaignBriefDrawer({
             </div>
 
             {brief && (
-              <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-600 tabular-nums">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5 font-mono text-[11px] text-slate-600 tabular-nums">
                 <span className="rounded border border-slate-200 bg-white px-2 py-0.5">
                   {cb.tierLabel}:{" "}
                   <strong className="text-slate-900">
@@ -228,7 +228,7 @@ export function CampaignBriefDrawer({
                       : cb.tierDetLabel}
                   </strong>
                 </span>
-                <span className="rounded border border-slate-200 bg-white px-2 py-0.5">
+                <span className="max-w-full rounded border border-slate-200 bg-white px-2 py-0.5 break-all">
                   {cb.modelLabel}:{" "}
                   <strong className="text-slate-900">
                     {brief.model ?? cb.deterministicModel}
@@ -244,7 +244,7 @@ export function CampaignBriefDrawer({
         </div>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-5">
           {isLoading ? (
             <div className="flex min-h-[260px] flex-col items-center justify-center gap-2.5 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs font-semibold text-slate-600">
               <Loader2
@@ -262,7 +262,7 @@ export function CampaignBriefDrawer({
               <button
                 type="button"
                 onClick={onRetry}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3 py-1.5 font-semibold text-white transition hover:bg-[#A50064]"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3 py-1.5 font-semibold text-white transition hover:bg-[#A50064] sm:min-h-0"
               >
                 <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>{cb.retryBtn}</span>
@@ -280,8 +280,8 @@ export function CampaignBriefDrawer({
                   <span>{cb.factsHeading}</span>
                 </div>
 
-                <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                  <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                <div className="mt-2.5 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
                     <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
                       {cb.factCases}
                     </span>
@@ -290,7 +290,7 @@ export function CampaignBriefDrawer({
                     </span>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
                     <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
                       {cb.factAvgRisk}
                     </span>
@@ -299,11 +299,11 @@ export function CampaignBriefDrawer({
                     </span>
                   </div>
 
-                  <div className="col-span-2 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
+                  <div className="col-span-2 min-w-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2">
                     <span className="block text-[10px] font-bold uppercase tracking-wide text-slate-500">
                       {cb.factVerdicts}
                     </span>
-                    <span className="mt-0.5 block font-mono text-xs font-bold text-slate-900 tabular-nums">
+                    <span className="mt-0.5 block font-mono text-xs font-bold break-words text-slate-900 tabular-nums">
                       BLOCK {brief.facts.verdictBreakdown.BLOCK} · COOL{" "}
                       {brief.facts.verdictBreakdown.COOLING_OFF} · WARN{" "}
                       {brief.facts.verdictBreakdown.WARN} · ALLOW{" "}
@@ -313,11 +313,11 @@ export function CampaignBriefDrawer({
                 </div>
 
                 <dl className="mt-2.5 space-y-2 text-xs">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
+                  <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5">
                     <dt className="font-semibold text-slate-600">
                       {cb.factWindow}
                     </dt>
-                    <dd className="font-mono text-[11px] font-semibold text-slate-900 tabular-nums">
+                    <dd className="min-w-0 font-mono text-[11px] font-semibold break-words text-slate-900 tabular-nums">
                       {formatIsoCompact(brief.facts.firstSeenIso)} →{" "}
                       {formatIsoCompact(brief.facts.lastSeenIso)}
                     </dd>
@@ -334,7 +334,7 @@ export function CampaignBriefDrawer({
                         brief.facts.pivotIocs.map((ioc, idx) => (
                           <span
                             key={`${ioc.entityType}:${ioc.entityDisplay}:${idx}`}
-                            className="inline-flex items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-amber-950"
+                            className="inline-flex max-w-full flex-wrap items-center gap-1 rounded border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-[11px] font-semibold break-all text-amber-950"
                           >
                             <span>{ioc.entityDisplay}</span>
                             <span className="text-amber-800">
@@ -357,7 +357,7 @@ export function CampaignBriefDrawer({
                         brief.facts.topPatterns.map((pattern) => (
                           <span
                             key={pattern}
-                            className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800"
+                            className="max-w-full rounded border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold break-all text-slate-800"
                           >
                             {pattern}
                           </span>
@@ -373,10 +373,10 @@ export function CampaignBriefDrawer({
                 <span className="block text-[11px] font-bold uppercase tracking-wide text-slate-500">
                   {cb.tacticHeading}
                 </span>
-                <h4 className="mt-1 text-sm font-bold text-slate-900">
+                <h4 className="mt-1 text-sm font-bold break-words text-slate-900">
                   {activeTitle}
                 </h4>
-                <p className="mt-1.5 text-xs leading-5 text-slate-700">
+                <p className="mt-1.5 text-xs leading-5 break-words text-slate-700">
                   {activeTacticSummary}
                 </p>
 
@@ -388,7 +388,7 @@ export function CampaignBriefDrawer({
                     {activeActions.map((action, index) => (
                       <li
                         key={`${index}-${action.slice(0, 24)}`}
-                        className="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5"
+                        className="rounded-lg border border-slate-200 bg-slate-50/70 px-2.5 py-1.5 break-words"
                       >
                         {action}
                       </li>
@@ -410,7 +410,7 @@ export function CampaignBriefDrawer({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <span className="font-mono text-[11px] text-slate-500 tabular-nums">
                       {activeCustomerAlert.length}/280
                     </span>
@@ -419,7 +419,7 @@ export function CampaignBriefDrawer({
                       onClick={() =>
                         void handleCopy("customer", activeCustomerAlert)
                       }
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 sm:min-h-0"
                     >
                       {copiedTarget === "customer" ? (
                         <>
@@ -441,7 +441,7 @@ export function CampaignBriefDrawer({
                   </div>
                 </div>
 
-                <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-800">
+                <p className="mt-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs leading-5 break-words text-slate-800">
                   {activeCustomerAlert}
                 </p>
               </section>
@@ -459,7 +459,7 @@ export function CampaignBriefDrawer({
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex shrink-0 items-center gap-2">
                     <span className="font-mono text-[11px] text-slate-500 tabular-nums">
                       {brief.regulatorNoteVi.length}/600
                     </span>
@@ -468,7 +468,7 @@ export function CampaignBriefDrawer({
                       onClick={() =>
                         void handleCopy("regulator", brief.regulatorNoteVi)
                       }
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 transition hover:bg-slate-50"
+                      className="inline-flex min-h-[36px] items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-semibold text-slate-800 transition hover:bg-slate-50 sm:min-h-0"
                     >
                       {copiedTarget === "regulator" ? (
                         <>
@@ -490,7 +490,7 @@ export function CampaignBriefDrawer({
                   </div>
                 </div>
 
-                <p className="mt-2 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-xs leading-5 text-slate-800">
+                <p className="mt-2 rounded-lg border border-amber-200 bg-white px-3 py-2.5 text-xs leading-5 break-words text-slate-800">
                   {brief.regulatorNoteVi}
                 </p>
               </section>

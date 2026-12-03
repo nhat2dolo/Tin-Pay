@@ -230,9 +230,9 @@ export function HomeShell() {
     checkedQuestions.length === 3 && checkedQuestions.every(Boolean);
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4 sm:space-y-5">
       {/* Compact Header Bar */}
-      <section className="rounded-2xl border border-pink-100 bg-white px-4 py-3.5 shadow-[0_2px_12px_rgba(216,45,139,0.06)] sm:px-5 sm:py-4">
+      <section className="rounded-2xl border border-pink-100 bg-white p-3.5 shadow-[0_2px_12px_rgba(216,45,139,0.06)] sm:px-5 sm:py-4">
         <div className="min-w-0 space-y-1.5">
           <h1 className="break-words text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
             {t.shield.heroTitle}
@@ -244,7 +244,7 @@ export function HomeShell() {
       </section>
 
       {/* Main 2-Column Shield Workbench */}
-      <div className="grid items-start gap-6 lg:grid-cols-12">
+      <div className="grid items-start gap-4 sm:gap-5 lg:grid-cols-12 lg:gap-6">
         <div className="min-w-0 lg:col-span-5">
           <InputWorkbench
             rawQrPayload={rawQrPayload}
@@ -266,7 +266,7 @@ export function HomeShell() {
           />
         </div>
 
-        <div className="min-w-0 space-y-5 lg:col-span-7">
+        <div className="min-w-0 space-y-4 sm:space-y-5 lg:col-span-7">
           {scanResult ? (
             <>
               <VerdictPanel
@@ -286,23 +286,23 @@ export function HomeShell() {
             </>
           ) : (
             <div className="space-y-4">
-              <section className="rounded-2xl border border-dashed border-pink-200 bg-white p-7 text-center shadow-xs">
+              <section className="rounded-2xl border border-dashed border-pink-200 bg-white p-5 text-center shadow-xs sm:p-7">
                 <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-pink-50 text-[#D82D8B] ring-1 ring-pink-200">
                   <ShieldCheck className="h-5 w-5" aria-hidden="true" />
                 </div>
                 <h2 className="mt-3 text-base font-bold text-slate-900">
                   {t.shield.verdictEmptyTitle}
                 </h2>
-                <p className="mx-auto mt-1.5 max-w-lg text-sm leading-6 text-slate-600">
+                <p className="mx-auto mt-1.5 max-w-lg text-sm leading-6 break-words text-slate-600">
                   {t.shield.verdictEmptyBody}
                 </p>
               </section>
 
-              <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+              <section className="rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
                 <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
                   {t.home.verdictsHeading}
                 </h3>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2 sm:gap-3">
                   <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3.5">
                     <div className="flex items-center gap-2">
                       <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />

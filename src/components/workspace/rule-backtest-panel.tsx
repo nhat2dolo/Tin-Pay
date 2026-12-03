@@ -132,14 +132,14 @@ export function RuleBacktestPanel({
           <span>{t.workspace.backtestRunning}</span>
         </div>
       ) : backtestResult && backtestResult.candidates.length > 0 ? (
-        <div className="mt-3 max-h-[540px] space-y-3 overflow-y-auto pr-1">
+        <div className="mt-3 min-w-0 space-y-3 xl:max-h-[540px] xl:overflow-y-auto xl:pr-1">
           {isCleanSourceCase && (
-            <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+            <div className="flex min-w-0 items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
               <AlertTriangle
                 className="mt-0.5 h-4 w-4 shrink-0 text-amber-700"
                 aria-hidden="true"
               />
-              <div>
+              <div className="min-w-0 break-words">
                 <p className="font-bold">
                   {t.workspace.backtestCleanCaseWarningTitle}
                 </p>
@@ -151,9 +151,9 @@ export function RuleBacktestPanel({
           )}
 
           {advisorySummary && (
-            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="font-bold text-slate-900">
+            <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3 text-xs">
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <span className="min-w-0 font-bold break-words text-slate-900">
                   {backtestResult.advisoryTier === "gemini_flash_lite"
                     ? `${t.workspace.backtestAdvisoryAi} (${backtestResult.advisoryModel ?? "flash-lite"})`
                     : t.workspace.backtestAdvisoryDet}
@@ -162,7 +162,7 @@ export function RuleBacktestPanel({
                   n = {backtestResult.historicalTxCount}
                 </span>
               </div>
-              <p className="mt-1 leading-5 text-slate-700">
+              <p className="mt-1 leading-5 break-words text-slate-700">
                 {advisorySummary}
               </p>
             </div>
@@ -185,7 +185,7 @@ export function RuleBacktestPanel({
             return (
               <article
                 key={cand.id}
-                className={`rounded-xl border p-3.5 ${
+                className={`min-w-0 rounded-xl border p-3 sm:p-3.5 ${
                   isHighFpr
                     ? "border-rose-300 bg-rose-50/40"
                     : isCleanSourceCase
@@ -195,9 +195,9 @@ export function RuleBacktestPanel({
                         : "border-slate-200 bg-white"
                 }`}
               >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-bold text-slate-900">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <span className="min-w-0 text-xs font-bold break-words text-slate-900">
                       {cand.name}
                     </span>
                     {isRecommended && !isHighFpr && (
@@ -208,7 +208,7 @@ export function RuleBacktestPanel({
                       </span>
                     )}
                   </div>
-                  <span className="rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-slate-800">
+                  <span className="max-w-full rounded border border-slate-300 bg-white px-2 py-0.5 font-mono text-[11px] font-bold break-all text-slate-800">
                     {cand.patternType} · {cand.action}
                   </span>
                 </div>
@@ -217,9 +217,9 @@ export function RuleBacktestPanel({
                   {cand.patternValue}
                 </p>
 
-                <div className="mt-2.5 grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
-                  <div className="rounded-lg border border-slate-200 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">
+                <div className="mt-2.5 grid min-w-0 grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2">
+                    <span className="block text-[11px] leading-tight break-words text-slate-500">
                       {t.workspace.backtestMetricNewScams}
                     </span>
                     <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
@@ -227,8 +227,8 @@ export function RuleBacktestPanel({
                     </span>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2">
+                    <span className="block text-[11px] leading-tight break-words text-slate-500">
                       {t.workspace.backtestMetricCaught}
                     </span>
                     <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
@@ -237,17 +237,17 @@ export function RuleBacktestPanel({
                   </div>
 
                   <div
-                    className={`rounded-lg border p-2 ${
+                    className={`min-w-0 rounded-lg border p-2 ${
                       cand.backtest.falsePositives > 0
                         ? "border-rose-300 bg-rose-50"
                         : "border-emerald-200 bg-emerald-50/70"
                     }`}
                   >
-                    <span className="block text-[11px] text-slate-600">
+                    <span className="block text-[11px] leading-tight break-words text-slate-600">
                       {t.workspace.backtestMetricFalsePositives}
                     </span>
                     <span
-                      className={`font-mono text-sm font-bold tabular-nums ${
+                      className={`block font-mono text-sm font-bold break-words tabular-nums ${
                         cand.backtest.falsePositives > 0
                           ? "text-rose-800"
                           : "text-emerald-800"
@@ -258,8 +258,8 @@ export function RuleBacktestPanel({
                     </span>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2">
+                    <span className="block text-[11px] leading-tight break-words text-slate-500">
                       {t.workspace.backtestMetricPrecision}
                     </span>
                     <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
@@ -267,8 +267,8 @@ export function RuleBacktestPanel({
                     </span>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2">
+                    <span className="block text-[11px] leading-tight break-words text-slate-500">
                       {t.workspace.backtestMetricRecall}
                     </span>
                     <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
@@ -276,8 +276,8 @@ export function RuleBacktestPanel({
                     </span>
                   </div>
 
-                  <div className="rounded-lg border border-slate-200 bg-white p-2">
-                    <span className="block text-[11px] text-slate-500">
+                  <div className="min-w-0 rounded-lg border border-slate-200 bg-white p-2">
+                    <span className="block text-[11px] leading-tight break-words text-slate-500">
                       {t.workspace.backtestMetricFpr}
                     </span>
                     <span className="font-mono text-sm font-bold text-slate-900 tabular-nums">
@@ -286,16 +286,16 @@ export function RuleBacktestPanel({
                   </div>
                 </div>
 
-                <p className="mt-2 text-xs leading-5 text-slate-700">
+                <p className="mt-2 text-xs leading-5 break-words text-slate-700">
                   {rationale}
                 </p>
 
                 {cand.backtest.falsePositiveTxRefs.length > 0 && (
-                  <div className="mt-2 rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs text-rose-900">
+                  <div className="mt-2 min-w-0 rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs break-words text-rose-900">
                     <span className="font-semibold">
                       {t.workspace.backtestCleanRefsLabel}:{" "}
                     </span>
-                    <span className="font-mono">
+                    <span className="font-mono break-all">
                       {cand.backtest.falsePositiveTxRefs.join(", ")}
                     </span>
                   </div>
@@ -332,7 +332,7 @@ export function RuleBacktestPanel({
                     type="button"
                     disabled={isApproving || (isHighFpr && !confirmed)}
                     onClick={() => onApproveCandidate(cand, confirmed)}
-                    className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold text-white transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-500 ${
+                    className={`inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-bold text-white transition disabled:cursor-not-allowed sm:min-h-0 sm:w-auto disabled:bg-slate-200 disabled:text-slate-500 ${
                       isCleanSourceCase
                         ? "bg-amber-700 hover:bg-amber-800"
                         : "bg-gradient-to-r from-[#A50064] to-[#D82D8B] shadow-xs hover:from-[#8C0055] hover:to-[#C02078]"
@@ -374,7 +374,7 @@ export function RuleBacktestPanel({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
       {innerContent}
     </section>
   );
@@ -409,8 +409,8 @@ export function CustomRuleSimulatorCard({
         </div>
       )}
 
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div>
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="min-w-0">
           <label
             htmlFor="custom-pattern-type"
             className="block text-xs font-semibold text-slate-700"
@@ -423,7 +423,7 @@ export function CustomRuleSimulatorCard({
             onChange={(e) =>
               onCustomPatternTypeChange(e.target.value as RulePatternType)
             }
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 focus:border-slate-900 focus:outline-none sm:py-1.5 sm:text-sm"
           >
             {PATTERN_TYPES.map((pt) => (
               <option key={pt} value={pt}>
@@ -433,7 +433,7 @@ export function CustomRuleSimulatorCard({
           </select>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="custom-action"
             className="block text-xs font-semibold text-slate-700"
@@ -446,7 +446,7 @@ export function CustomRuleSimulatorCard({
             onChange={(e) =>
               onCustomActionChange(e.target.value as RuleAction)
             }
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 focus:border-slate-900 focus:outline-none sm:py-1.5 sm:text-sm"
           >
             <option value="BLOCK">BLOCK</option>
             <option value="COOLING_OFF">COOLING_OFF</option>
@@ -454,7 +454,7 @@ export function CustomRuleSimulatorCard({
           </select>
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="custom-pattern-value"
             className="block text-xs font-semibold text-slate-700"
@@ -467,11 +467,11 @@ export function CustomRuleSimulatorCard({
             value={customPatternValue}
             onChange={(e) => onCustomPatternValueChange(e.target.value)}
             placeholder={t.workspace.backtestPatternValuePlaceholder}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 font-mono text-base text-slate-900 focus:border-slate-900 focus:outline-none sm:py-1.5 sm:text-sm"
           />
         </div>
 
-        <div>
+        <div className="min-w-0">
           <label
             htmlFor="custom-rule-name"
             className="block text-xs font-semibold text-slate-700"
@@ -484,7 +484,7 @@ export function CustomRuleSimulatorCard({
             value={customRuleName}
             onChange={(e) => onCustomRuleNameChange(e.target.value)}
             placeholder={t.workspace.backtestRuleNamePlaceholder}
-            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 focus:border-slate-900 focus:outline-none"
+            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-base text-slate-900 focus:border-slate-900 focus:outline-none sm:py-1.5 sm:text-sm"
           />
         </div>
       </div>
@@ -493,7 +493,7 @@ export function CustomRuleSimulatorCard({
         type="button"
         disabled={isRunningBacktest || !customPatternValue.trim()}
         onClick={onRunCustomBacktest}
-        className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#D82D8B] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#A50064] disabled:opacity-50"
+        className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-lg bg-[#D82D8B] px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-[#A50064] disabled:opacity-50 sm:min-h-0 sm:w-auto"
       >
         <Play className="h-3.5 w-3.5" aria-hidden="true" />
         <span>{t.workspace.backtestRunCustomBtn}</span>
@@ -506,7 +506,7 @@ export function CustomRuleSimulatorCard({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
       {innerContent}
     </section>
   );
@@ -576,9 +576,9 @@ export function RulesLifecycleCard({
         </h2>
       )}
 
-      {/* 1-Row Search & Status Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="relative min-w-[200px] flex-1">
+      {/* Search & Status Filter Toolbar (stacked on mobile, single row on sm+) */}
+      <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="relative w-full min-w-0 sm:w-auto sm:min-w-[200px] sm:flex-1">
           <Search
             className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-slate-400"
             aria-hidden="true"
@@ -589,19 +589,20 @@ export function RulesLifecycleCard({
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder={t.workspace.rulesSearchPlaceholder}
             aria-label={t.workspace.rulesSearchPlaceholder}
-            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pr-2.5 pl-8 text-xs text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none"
+            className="w-full rounded-lg border border-slate-300 bg-white py-2 pr-2.5 pl-8 text-base text-slate-900 placeholder:text-slate-400 focus:border-slate-900 focus:outline-none sm:py-1.5 sm:text-sm"
           />
         </div>
 
-        <div className="flex flex-wrap gap-1">
+        <div className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap sm:gap-1">
           {statusFilters.map((opt) => {
             const active = statusFilter === opt.key;
             return (
               <button
                 key={opt.key}
                 type="button"
+                aria-pressed={active}
                 onClick={() => setStatusFilter(opt.key)}
-                className={`rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                className={`min-h-[40px] rounded-lg border px-2 py-1 text-[11px] font-semibold whitespace-nowrap transition sm:min-h-0 ${
                   active
                     ? "border-[#D82D8B] bg-[#D82D8B] text-white"
                     : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -620,7 +621,91 @@ export function RulesLifecycleCard({
           {t.workspace.rulesTableEmpty}
         </div>
       ) : (
-        <div className="mt-3 max-h-[540px] overflow-auto rounded-lg border border-slate-200">
+        <>
+        {/* Mobile card list (< md) */}
+        <ul className="mt-3 space-y-2.5 md:hidden">
+          {filteredRules.map((rule) => {
+            const isArchiving = archivingRuleId === rule.id;
+            const isApproving = approvingKey === rule.id;
+            const fprHigh = (rule.backtestSummary?.falsePositives ?? 0) > 0;
+
+            return (
+              <li
+                key={rule.id}
+                className="min-w-0 rounded-xl border border-slate-200 bg-white p-3"
+              >
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <span
+                    className={`inline-block rounded border px-1.5 py-0.5 font-mono text-[10px] font-bold ${RULE_STATUS_BADGE[rule.status]}`}
+                  >
+                    {t.workspace.rulesStatusLabels[rule.status]}
+                  </span>
+                  <span className="inline-block max-w-full rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-bold break-all text-slate-800">
+                    {rule.patternType} · {rule.action}
+                  </span>
+                  <span className="ml-auto font-mono text-[11px] text-slate-700 tabular-nums">
+                    {rule.backtestSummary ? (
+                      <>
+                        +{rule.backtestSummary.newlyCaughtScams} /{" "}
+                        {formatPercent(rule.backtestSummary.falsePositiveRate)}
+                      </>
+                    ) : (
+                      <span className="text-slate-400">—</span>
+                    )}
+                  </span>
+                </div>
+
+                <p className="mt-2 text-xs font-semibold break-words text-slate-900">
+                  {rule.name}
+                </p>
+                <p className="mt-0.5 font-mono text-[11px] break-all text-slate-500">
+                  {rule.patternValue}
+                </p>
+
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onBacktestExistingRule(rule)}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg odd:last:col-span-2 border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                  >
+                    <Play className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span>{t.workspace.rulesBacktestRowButton}</span>
+                  </button>
+
+                  {rule.status === "draft" && (
+                    <button
+                      type="button"
+                      disabled={isApproving || fprHigh}
+                      onClick={() => onApproveExistingRule(rule, false)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg odd:last:col-span-2 bg-[#D82D8B] px-3 text-xs font-bold text-white hover:bg-[#A50064] disabled:opacity-50"
+                    >
+                      <CheckCircle2
+                        className="h-3.5 w-3.5 shrink-0"
+                        aria-hidden="true"
+                      />
+                      <span>{t.workspace.rulesApproveDraftButton}</span>
+                    </button>
+                  )}
+
+                  {rule.status !== "archived" && (
+                    <button
+                      type="button"
+                      disabled={isArchiving}
+                      onClick={() => onArchiveRule(rule.id)}
+                      className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg odd:last:col-span-2 border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-rose-50 hover:text-rose-800 disabled:opacity-50"
+                    >
+                      <Archive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                      <span>{t.workspace.rulesArchiveButton}</span>
+                    </button>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        {/* Desktop/tablet table (md+) */}
+        <div className="mt-3 hidden max-h-[540px] overflow-auto rounded-lg border border-slate-200 md:block">
           <table className="w-full border-collapse text-left text-xs">
             <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-bold uppercase tracking-wide text-slate-600">
               <tr>
@@ -728,6 +813,7 @@ export function RulesLifecycleCard({
             </tbody>
           </table>
         </div>
+        </>
       )}
     </>
   );
@@ -737,7 +823,7 @@ export function RulesLifecycleCard({
   }
 
   return (
-    <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs sm:p-5">
+    <section className="min-w-0 rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs sm:p-5">
       {innerContent}
     </section>
   );

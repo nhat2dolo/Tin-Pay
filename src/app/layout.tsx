@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { AppHeader } from "@/components/app-header";
 import { DICTIONARIES } from "@/lib/i18n";
 import "./globals.css";
@@ -43,6 +43,12 @@ export const metadata: Metadata = {
   },
 };
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -50,9 +56,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi">
-      <body className="min-h-screen antialiased">
+      <body className="min-h-dvh overflow-x-clip antialiased">
         <AppHeader />
-        <main className="mx-auto w-full max-w-[1640px] px-4 py-5 sm:px-6 lg:px-8">
+        <main className="mx-auto w-full max-w-[1640px] px-3 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-5 lg:px-8">
           {children}
         </main>
       </body>

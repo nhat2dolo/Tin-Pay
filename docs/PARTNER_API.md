@@ -1,6 +1,6 @@
 # PARTNER API — `POST /api/v1/check` (Tin Pay)
 
-API kiểm tra rủi ro trước khi thanh toán dành cho đối tác ví / ngân hàng. **Stateless**: không lưu ca quét, không ghi DB, chỉ đọc `fraud_rules` đang `active` (truy vấn mới ở mỗi request, không cache RAM).
+API kiểm tra rủi ro trước khi thanh toán dành cho đối tác ví / ngân hàng. **Không lưu trạng thái**: không lưu ca quét, không ghi DB, chỉ đọc `fraud_rules` đang `active` (truy vấn mới ở mỗi request, không cache RAM).
 
 - **Endpoint:** `POST https://tin-pay.vercel.app/api/v1/check`
 - **Xác thực:** header `x-api-key: <PARTNER_API_KEY>` (so khớp SHA-256 + `timingSafeEqual` với biến môi trường `PARTNER_API_KEY`).
@@ -17,7 +17,7 @@ API kiểm tra rủi ro trước khi thanh toán dành cho đối tác ví / ng�
 | `urls` | `string[]` (≤ 10, mỗi URL ≤ 2048) | | URL cần kiểm tra. Server **không** truy cập URL (chỉ phân tích tĩnh). |
 | `amountVnd` | `number` ≥ 0 | Không | Số tiền người dùng định chuyển; dùng để phát hiện lệch Tag 54. |
 | `locale` | `"vi"` \| `"en"` | Không (mặc định `"vi"`) | Ngôn ngữ của `reverseQuestions`. |
-| `includeAi` | `boolean` | Không (mặc định `false`) | `false`: chỉ Tầng 1 deterministic (nhanh, không gọi Gemini). `true`: chạy thêm Gemini Circuit Breaker (có thể mất vài giây, tối đa `maxDuration = 60`). |
+| `includeAi` | `boolean` | Không (mặc định `false`) | `false`: chỉ Tầng 1 luật tĩnh (nhanh, không gọi Gemini). `true`: chạy thêm Gemini kèm circuit breaker (có thể mất vài giây, tối đa `maxDuration = 60`). |
 
 Không hỗ trợ ảnh. Trường lạ bị bỏ qua.
 
