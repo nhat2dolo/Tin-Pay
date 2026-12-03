@@ -13,6 +13,13 @@ export interface IocSightingSummary {
   lastSeenAt: string;
 }
 
+export interface SimilarScamScriptSummary {
+  id: string;
+  group: string;
+  snippet: string;
+  similarity: number;
+}
+
 export interface AnalyzeApiResponse {
   caseId: string | null;
   persisted: boolean;
@@ -28,10 +35,12 @@ export interface AnalyzeApiResponse {
     dbReadMs: number;
     tier1Ms: number;
     reputationMs: number;
+    embeddingMs?: number;
     aiMs: number;
     dbWriteMs: number;
   };
   iocSightings?: IocSightingSummary[];
+  similarScripts?: SimilarScamScriptSummary[];
   rulesUnavailable?: boolean;
   maskedInputSummary: string;
   explanation: string;

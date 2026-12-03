@@ -5,10 +5,15 @@ import { maskPersonName, maskPiiText } from "@/lib/core/prompt-guard";
 import { checkRateLimit, extractClientIp } from "@/lib/core/rate-limit";
 import {
   applyIocReputation,
+  applySemanticMatch,
   evaluateTier1Scan,
   isEligibleReputationIoc,
   type ActiveFraudRule,
 } from "@/lib/core/rule-engine";
+import {
+  matchSemanticScamScript,
+  SEMANTIC_SIMILARITY_FLOOR,
+} from "@/lib/core/semantic-matcher";
 import { MAX_VIETQR_PAYLOAD_LENGTH } from "@/lib/core/vietqr";
 import {
   getActiveFraudRules,
@@ -243,48 +248,121 @@ export async function POST(request: Request) {
   }
   const tier1Ms = Math.max(0, Math.round(performance.now() - tier1StartedAt));
 
-  // Cross-case IOC reputation lookup BEFORE Gemini & persistence (never self-counts current scan)
-  const reputationStartedAt = performance.now();
+  // Cross-case IOC reputation + semantic embedding run IN PARALLEL before Gemini & persistence
+  let reputationMs = 0;
+  let embeddingMs = 0;
   let iocSightings: Array<{
     entityType: "bank_account" | "phone" | "domain";
     entityDisplay: string;
     sightingCount: number;
     lastSeenAt: string;
   }> = [];
-  try {
-    const rawSightings = await getIocSightings(tier1.iocs, { windowDays: 30 });
-    const eligibleSightings = rawSightings.filter(
-      (item) =>
-        isEligibleReputationIoc(item) &&
-        Number.isFinite(item.sightingCount) &&
-        Math.floor(item.sightingCount) >= 1
-    );
-    if (eligibleSightings.length > 0) {
-      tier1 = applyIocReputation(tier1, eligibleSightings);
-      iocSightings = eligibleSightings.slice(0, 5).map((item) => {
-        const parsedDate =
-          item.lastSeenAt instanceof Date
-            ? item.lastSeenAt
-            : new Date(item.lastSeenAt);
-        const safeIso = Number.isNaN(parsedDate.getTime())
-          ? new Date(0).toISOString()
-          : parsedDate.toISOString();
+  let similarScripts: Array<{
+    id: string;
+    group: string;
+    snippet: string;
+    similarity: number;
+  }> = [];
+  let semanticVector256: number[] | null = null;
+
+  const isActiveBlockShortCircuit =
+    !validatedImage &&
+    tier1.matchedRuleIds.length > 0 &&
+    tier1.verdict === "BLOCK";
+
+  const [sightingsSettled, semanticSettled] = await Promise.allSettled([
+    (async () => {
+      const t0 = performance.now();
+      try {
+        return await getIocSightings(tier1.iocs, { windowDays: 30 });
+      } finally {
+        reputationMs = Math.max(0, Math.round(performance.now() - t0));
+      }
+    })(),
+    (async () => {
+      if (isActiveBlockShortCircuit) {
         return {
-          entityType: item.entityType,
-          entityDisplay: maskPiiText(item.entityDisplay.trim()),
-          sightingCount: Math.floor(item.sightingCount),
-          lastSeenAt: safeIso,
+          matches: [],
+          maxSimilarity: 0,
+          weight: 0,
+          compactVector256: null,
+          embeddingMs: 0,
         };
-      });
+      }
+      const t0 = performance.now();
+      try {
+        return await matchSemanticScamScript({ rawText: input.text });
+      } finally {
+        embeddingMs = Math.max(0, Math.round(performance.now() - t0));
+      }
+    })(),
+  ]);
+
+  if (sightingsSettled.status === "fulfilled") {
+    try {
+      const eligibleSightings = sightingsSettled.value.filter(
+        (item) =>
+          isEligibleReputationIoc(item) &&
+          Number.isFinite(item.sightingCount) &&
+          Math.floor(item.sightingCount) >= 1
+      );
+      if (eligibleSightings.length > 0) {
+        tier1 = applyIocReputation(tier1, eligibleSightings);
+        iocSightings = eligibleSightings.slice(0, 5).map((item) => {
+          const parsedDate =
+            item.lastSeenAt instanceof Date
+              ? item.lastSeenAt
+              : new Date(item.lastSeenAt);
+          const safeIso = Number.isNaN(parsedDate.getTime())
+            ? new Date(0).toISOString()
+            : parsedDate.toISOString();
+          return {
+            entityType: item.entityType,
+            entityDisplay: maskPiiText(item.entityDisplay.trim()),
+            sightingCount: Math.floor(item.sightingCount),
+            lastSeenAt: safeIso,
+          };
+        });
+      }
+    } catch {
+      // Fail-open: DB error or malformed sighting must never break HTTP 200
+      iocSightings = [];
     }
-  } catch {
-    // Fail-open: DB error or missing configuration must never break HTTP 200
-    iocSightings = [];
   }
-  const reputationMs = Math.max(
-    0,
-    Math.round(performance.now() - reputationStartedAt)
-  );
+
+  if (semanticSettled.status === "fulfilled") {
+    try {
+      const semanticResult = semanticSettled.value;
+      if (
+        Number.isFinite(semanticResult.embeddingMs) &&
+        semanticResult.embeddingMs >= 0
+      ) {
+        embeddingMs = Math.round(semanticResult.embeddingMs);
+      }
+      if (
+        Array.isArray(semanticResult.compactVector256) &&
+        semanticResult.compactVector256.length > 0
+      ) {
+        semanticVector256 = semanticResult.compactVector256;
+      }
+      if (semanticResult.weight > 0 && semanticResult.matches.length > 0) {
+        tier1 = applySemanticMatch(tier1, semanticResult);
+        similarScripts = semanticResult.matches
+          .filter((item) => item.similarity > SEMANTIC_SIMILARITY_FLOOR)
+          .slice(0, 3)
+          .map((item) => ({
+            id: item.id,
+            group: item.group,
+            snippet: maskPiiText(item.snippet),
+            similarity: item.similarity,
+          }));
+      }
+    } catch {
+      // Fail-open: embedding error must never break HTTP 200
+      similarScripts = [];
+      semanticVector256 = null;
+    }
+  }
 
   const aiStartedAt = performance.now();
   const merged = await analyzeWithGeminiCircuitBreaker({
@@ -314,6 +392,7 @@ export async function POST(request: Request) {
   // person scanning can still verify the recipient on screen.
   const persistedEvidenceBundle = {
     ...merged.evidenceBundle,
+    ...(semanticVector256 ? { semanticVector256 } : {}),
     vietqr: merged.evidenceBundle.vietqr
       ? {
           ...merged.evidenceBundle.vietqr,
@@ -365,6 +444,7 @@ export async function POST(request: Request) {
     dbReadMs,
     tier1Ms,
     reputationMs,
+    embeddingMs,
     aiMs,
     dbWriteMs,
   };
@@ -384,6 +464,7 @@ export async function POST(request: Request) {
       latencyMs,
       latencyBreakdown,
       iocSightings,
+      similarScripts,
       maskedInputSummary,
       explanation: merged.explanation,
       explanationVi: merged.explanationVi,

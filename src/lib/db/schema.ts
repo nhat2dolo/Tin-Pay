@@ -123,6 +123,7 @@ export interface EvidenceBundleJson {
     en: [string, string, string];
   };
   sandboxedInputPreview: string;
+  semanticVector256?: number[];
 }
 
 export interface BacktestSummaryJson {
